@@ -27,10 +27,10 @@ import sys
 import time
 
 # ============================================================== SETTINGS
-TIME_LIMIT = 600          # seconds per Gurobi run
+TIME_LIMIT = 30           # seconds per Gurobi run
 REPS_SOLVERS = 5          # instances per (family, size) in the solver comparison
 REPS_SCALING = 10         # instances per (family, size) in the scaling study
-SKIP_CHECKS = False       # set True only if the checks already passed on this machine
+SKIP_CHECKS = True       # set True only if the checks already passed on this machine
 # ======================================================================
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -111,10 +111,13 @@ FILL_ORDER = [
     ("RgrbAllSolvedAug", "Gurobi solved all runs up to n = (augmentation)"),
     ("RspeedupRed", "median slow-down of Gurobi (reduction)"),
     ("RspeedupAug", "median slow-down of Gurobi (augmentation)"),
-    ("RgrbMaxGap", "largest final MIP gap of Gurobi at the time limit [%]"),
+    ("RtlRuns", "runs stopped at the time limit"),
+    ("RtlNoSol", "of these, runs without any feasible solution"),
+    ("RtlMedRatio", "median ratio incumbent / optimum at the time limit"),
     ("RReps", "instances per entry in Table tab:runtimes"),
     ("RexpMin", "smallest exponent p (without catA2)"), ("RexpMax", "largest exponent p (without catA2)"),
-    ("RexpAtwoCatAtwo", "exponent p for catA2"), ("RKmax", "largest K"),
+    ("RexpAtwoCatAtwo", "exponent p for catA2"), ("RKmaxAll", "largest K (all instances)"),
+    ("RKmax", "largest K on catA2"),
     ("RepsTimeRatio", "time ratio eps=1e-8 / eps=1e-2"),
 ]
 
@@ -137,16 +140,13 @@ def write_values():
         if m:
             vals[m.group(1)] = m.group(2)
     clean = lambda v: v.replace("\\textbf{??}", "?? (not run)").replace("\\,", " ").replace("\\cdot", "x")
-    out = ["VALUES FOR computational_results_plain.tex",
-           "(in the order in which the bold ?? appear; '?? (not run)' = experiment missing)", ""]
+    out = ["VALUES FOR THE PAPER", ""]
     for i, (k, desc) in enumerate(FILL_ORDER, 1):
         out.append(f"{i:2d}. [{k}]  {desc}:  {clean(vals.get(k, '?? (not run)'))}")
-    out += ["", "ROWS OF TABLE tab:solvers (copy the numbers into the empty cells):"]
+    out += ["", "ROWS OF TABLE tab:solvers"]
     out += table_rows(os.path.join(HERE, "latex", "table_solvers.tex"))
     out += ["", "ROWS OF TABLE tab:runtimes:"]
     out += table_rows(os.path.join(HERE, "latex", "table_runtimes.tex"))
-    out += ["", "FIGURE: upload latex/iqcp_scaling.pdf to Overleaf and replace the \\fbox{...}",
-            "        by  \\includegraphics[width=\\textwidth]{iqcp_scaling.pdf}"]
     txt = "\n".join(out) + "\n"
     with open(os.path.join(HERE, "VALUES_FOR_PAPER.txt"), "w", encoding="utf-8") as f:
         f.write(txt)

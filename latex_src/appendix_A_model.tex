@@ -1,0 +1,136 @@
+\appendix
+
+\section{The mixed-integer model used in Section~\ref{subsec:comp-gurobi}}
+\label{app:model}
+
+This appendix states the model solved by Gurobi in
+Section~\ref{subsec:comp-gurobi}. It describes the IQCP directly through
+Theorem~\ref{theo1} and uses none of the structural results of
+Sections~\ref{sec3} and~\ref{sec4}: every edge may be modified within its
+bounds, and every branch of $v^*$ may become the primary subtree after the
+modification.
+
+\paragraph{Notation.}
+Root $T$ at $v^*$. Every vertex $v\neq v^*$ has a parent $p(v)$, and we
+identify the edge $(p(v),v)$ with $v$, so that $E=V\setminus\{v^*\}$. Let
+$\mathcal B$ be the set of children of $v^*$; for $b\in\mathcal B$ the edge
+$b$ is the first edge of the branch $\widehat T_b$ of $v^*$ that contains $b$,
+and $\mathcal L_b$ denotes the leaves of this branch. In the reduction
+setting put
+\[
+\underline c_v=c(v)-\bar y^-(v),\qquad \overline c_v=c(v),\qquad
+\bar x_v=\bar x^-(v),\qquad \alpha_v=\alpha^-(v),\qquad \beta_v=\beta^-(v),
+\]
+and in the augmentation setting
+\[
+\underline c_v=c(v),\qquad \overline c_v=c(v)+\bar y^+(v),\qquad
+\bar x_v=\bar x^+(v),\qquad \alpha_v=\alpha^+(v),\qquad \beta_v=\beta^+(v),
+\]
+where $\bar y^+(v)=0$ on $T_2$ by \eqref{eq:noT2cap}. Let
+$E_c=\{v\in E:\underline c_v<\overline c_v\}$ be the edges whose capacity can
+be modified, and let $\delta=-1$ for reduction and $\delta=+1$ for
+augmentation.
+
+\paragraph{Variables.}
+For every edge $v\in E$:
+\begin{itemize}
+\item $x_v\in[0,\bar x_v]$, the modification of the lead time, so that
+      $\tilde\ell(v)=\ell(v)+\delta x_v$;
+\item $\tilde c_v\in[\underline c_v,\overline c_v]$, the modified capacity,
+      and $w_v=\sigma/\tilde c_v$, the transmission term of the edge; for
+      $v\notin E_c$ both are constants, $\tilde c_v=c(v)$ and
+      $w_v=\sigma/c(v)$;
+\item $D_v$, the modified lead time $\tilde\ell(P_{v^*v})$ of the path from
+      $v^*$ to $v$;
+\item $W_v$, the largest transmission term $\max_{e\in P_{v^*v}}w_e$ on this
+      path, with a binary $s_v$ for every $v$ with $p(v)\neq v^*$.
+\end{itemize}
+Further, $Z$ is the maximum quickest distance after the modification, and
+the binaries $a_t$ ($t\in\mathcal L$), $u_b$, $\pi_b$ ($b\in\mathcal B$),
+$g_{b,t}$ ($b\in\mathcal B$, $t\in\mathcal L\setminus\mathcal L_b$),
+$m_1$ and $m_2$ select the leaves attaining $Z$, the branches containing
+them, the primary branch, the leaf $t^{**}$ and the assumption of
+Theorem~\ref{theo1} that is enforced.
+
+\paragraph{Model.}
+\begin{align}
+\min\quad & \sum_{v\in E}\alpha_v x_v+\sum_{v\in E_c}\beta_v\,|\tilde c_v-c(v)|
+  \label{app:obj}\\
+\text{s.t.}\quad
+& \tilde c_v\,w_v=\sigma, && v\in E_c, \label{app:bil}\\
+& D_{v^*}=0,\qquad D_v=D_{p(v)}+\ell(v)+\delta x_v, && v\in E, \label{app:D}\\
+& W_v=w_v, && v\in\mathcal B, \label{app:W0}\\
+& W_v\ge W_{p(v)},\quad W_v\ge w_v, && v\in E\setminus\mathcal B, \label{app:W1}\\
+& W_v\le W_{p(v)}+M_w(1-s_v),\quad W_v\le w_v+M_w s_v, && v\in E\setminus\mathcal B, \label{app:W2}\\
+& Z\ge D_t+W_t, && t\in\mathcal L, \label{app:Z1}\\
+& D_t+W_t\ge Z-M_Z(1-a_t), && t\in\mathcal L, \label{app:Z2}\\
+& u_b\le \textstyle\sum_{t\in\mathcal L_b}a_t, && b\in\mathcal B, \label{app:u}\\
+& m_1+m_2\ge1,\qquad \textstyle\sum_{b\in\mathcal B}u_b\ge 2m_1, \label{app:A1}\\
+& \pi_b\le u_b, && b\in\mathcal B, \label{app:pi}\\
+& Z\le D_t+w_b+M_Z(1-g_{b,t}), && b\in\mathcal B,\ t\in\mathcal L\setminus\mathcal L_b, \label{app:A2ii}\\
+& \textstyle\sum_{t\in\mathcal L\setminus\mathcal L_b}g_{b,t}\ge \pi_b, && b\in\mathcal B, \label{app:tss}\\
+& \textstyle\sum_{b\in\mathcal B}\pi_b\ge m_2. \label{app:A2}
+\end{align}
+The absolute value in \eqref{app:obj} is linear, since
+$|\tilde c_v-c(v)|=c(v)-\tilde c_v$ in the reduction setting and
+$\tilde c_v-c(v)$ in the augmentation setting. With
+$w_{\min}=\min_{v}\sigma/\overline c_v$, $w_{\max}=\max_{v}\sigma/\underline c_v$
+and $\bar D_t=\sum_{e\in P_{v^*t}}\bigl(\ell(e)+\max\{\delta,0\}\,\bar x_e\bigr)$,
+the constants are $M_w=w_{\max}-w_{\min}$ and
+$M_Z=\max_{t\in\mathcal L}\bar D_t+2w_{\max}$; they are valid because
+$w_v,W_v\in[w_{\min},w_{\max}]$, $0\le D_t\le\bar D_t$ and
+$0\le Z\le \max_t\bar D_t+w_{\max}$.
+
+\paragraph{Correctness.}
+By \eqref{app:D}, $D_v=\tilde\ell(P_{v^*v})$. Constraints
+\eqref{app:W0}--\eqref{app:W2} give $W_v=\max\{W_{p(v)},w_v\}$, hence
+$W_v=\max_{e\in P_{v^*v}}\sigma/\tilde c_e=\sigma/\tilde c(P_{v^*v})$, and
+$D_t+W_t$ is the quickest distance $Q(v^*,t,\sigma)$ after the modification.
+By \eqref{app:Z1}, $Z$ is at least the maximum of these distances. If $Z$
+were larger, no $a_t$ could be $1$ in \eqref{app:Z2}, so all $u_b$ and, by
+\eqref{app:pi}, all $\pi_b$ would vanish, and \eqref{app:A1},
+\eqref{app:A2} could not hold; hence $Z=\max_{t\in\mathcal L}Q(v^*,t,\sigma)$,
+and, by \eqref{app:u}, $u_b=1$ only for branches containing a leaf that
+attains $Z$.
+
+If $m_1=1$, constraint \eqref{app:A1} requires two branches containing leaves
+that attain $Z$; taking the branch of one of them as primary subtree, this is
+Assumption~\ref{assumption1}. If $m_2=1$, constraints
+\eqref{app:A2} and \eqref{app:pi} choose a branch $b$ containing a leaf $t^*$
+that attains $Z$, which is then the primary subtree with first edge $e^*=b$,
+and \eqref{app:tss} and \eqref{app:A2ii} choose a leaf $t^{**}$ outside it
+with
+$Q(v^*,t^*,\sigma)=Z\le D_{t^{**}}+w_b
+ =\tilde\ell(P_{v^*t^{**}})+\sigma/\tilde c(e^*)$;
+this is Assumption~\ref{assumption2}. Conversely, every modification under
+which $v^*$ is an absolute quickest 1-center satisfies one of the two
+assumptions by Theorem~\ref{theo1}, and setting the binaries accordingly
+gives a feasible solution of the model with the same cost. The optimal value
+of \eqref{app:obj}--\eqref{app:A2} is therefore the optimal value of the
+IQCP.
+
+\paragraph{Size and solution.}
+The model has $O(n+|\mathcal B|\,|\mathcal L|)$ variables and constraints,
+among them $O(n+|\mathcal B|\,|\mathcal L|)$ binaries. All constraints are
+linear except the $|E_c|$ bilinear equalities \eqref{app:bil}, which make the
+model a nonconvex mixed-integer quadratically constrained program (MIQCP).
+Gurobi solves such models to global optimality by spatial
+branch-and-bound when its parameter \texttt{NonConvex} is set to $2$. We
+further set \texttt{MIPGap} to $10^{-6}$, \texttt{FeasibilityTol} and
+\texttt{IntFeasTol} to $10^{-8}$ and \texttt{NumericFocus} to $1$, and used
+one thread and the time limit stated in
+Section~\ref{subsec:comp-gurobi}. On the instance of
+Examples~\ref{exp1}--\ref{exp4}, Gurobi returns the optimal values
+$5430/13$ (reduction) and $80\sqrt{30}-296$ (augmentation), with the same
+modifications as computed in Examples~\ref{exp1} and~\ref{exp3}; forcing
+Assumption~\ref{assumption2} with the original primary subtree
+($\pi_{e^*}=1$) gives $1325$ in the reduction setting, with the modification of
+Example~\ref{exp2}, and infeasibility in the augmentation setting, as in
+Example~\ref{exp4}.
+We also tested a variant with a big-$M$ constant of its own for every
+constraint and, in the augmentation setting, the convex relaxation
+$\tilde c_v w_v\ge\sigma$ of \eqref{app:bil}, which is exact at the
+optimum and turns the model into a mixed-integer second-order cone
+program. On the benchmark instances with $n\le5000$ it was at most
+$1.3$ times faster in the reduction setting and slower in the
+augmentation setting, so we report the results of the model above.

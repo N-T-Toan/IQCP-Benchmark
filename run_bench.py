@@ -29,8 +29,8 @@ RES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "results")
 ALG = {"alg1": alg1, "alg2": alg2, "alg3": alg3, "alg4": alg4}
 
 # ----------------------------------------------------------------- defaults
-SCALING_SIZES = [101, 201, 401, 801, 1601, 3201, 6401]       # n = 4m+1 (caterpillars)
-SCALING_A2_SIZES = [41, 81, 161, 321, 641, 1281]              # family catA2 (cubic case)
+SCALING_SIZES = [100, 200, 500, 1000, 2000, 5000, 10000]
+SCALING_A2_SIZES = [100, 200, 500, 1000, 2000]                # family catA2 (cubic case)
 SCALING_PLAN = [  # (family, algorithms, sizes)
     ("rrt", ("alg1", "alg3"), SCALING_SIZES),
     ("cat", ("alg1", "alg3"), SCALING_SIZES),
@@ -38,28 +38,45 @@ SCALING_PLAN = [  # (family, algorithms, sizes)
     ("cat-hc", ("alg2", "alg4"), SCALING_SIZES),
     ("catA2", ("alg2",), SCALING_A2_SIZES),
 ]
-SOLVER_SIZES = [17, 33, 65, 129, 257, 513, 1025, 2049]
+SOLVER_SIZES = [100, 200, 500, 1000, 2000, 5000, 10000]
 SOLVER_FAMILIES = ["rrt", "cat", "rrt-hc", "cat-hc"]
 EPS_VALUES = [1e-1, 1e-2, 1e-3, 1e-4, 1e-5, 1e-6, 1e-7, 1e-8]
+GUROBI_FORMULATION = "basic"   # the model of Appendix A; "tight" = variant tested by compare_models.py
+
+
+FINAL_STATUS = ("optimal", "infeasible", "time_limit")
 
 
 def _done(path, keyfields):
+    """Keys of finished runs; a solver run that was interrupted (e.g. by a
+    restart of the computer) does not count and is run again."""
     seen = set()
     if os.path.exists(path):
         with open(path) as f:
             for line in f:
                 try:
                     r = json.loads(line)
-                    seen.add(tuple(r.get(k) for k in keyfields))
                 except json.JSONDecodeError:
-                    pass
+                    continue
+                if "status" in r and r.get("solver") == "gurobi" and r["status"] not in FINAL_STATUS:
+                    continue
+                seen.add(tuple(r.get(k) for k in keyfields))
     return seen
 
 
 def _append(path, rec):
     os.makedirs(os.path.dirname(path), exist_ok=True)
+    # if a crash cut off the last line, start the new record on a fresh line
+    if os.path.exists(path) and os.path.getsize(path) > 0:
+        with open(path, "rb") as f:
+            f.seek(-1, os.SEEK_END)
+            if f.read(1) != b"\n":
+                with open(path, "a") as g:
+                    g.write("\n")
     with open(path, "a") as f:
         f.write(json.dumps(rec, default=float) + "\n")
+        f.flush()
+        os.fsync(f.fileno())
 
 
 def _clean(v):
@@ -162,7 +179,7 @@ def cmd_solvers(args):
     given_up = set()
     for n in sizes:
         for fam in fams:
-            nn = n if not fam.startswith("cat") else 4 * ((n - 1) // 4) + 1
+            nn = n
             for setting in ("reduction", "augmentation"):
                 timeouts = {s: 0 for s in solvers}
                 ran = {s: 0 for s in solvers}
@@ -178,7 +195,9 @@ def cmd_solvers(args):
                             rec.update(status="optimal" if val < INF else "infeasible", obj=_clean(val),
                                        time=t, winner=win)
                         else:
-                            r = solve_gurobi(inst, setting, time_limit=tl, threads=args.threads)
+                            r = solve_gurobi(inst, setting, time_limit=tl, threads=args.threads,
+                                             formulation=GUROBI_FORMULATION)
+                            rec["formulation"] = GUROBI_FORMULATION
                             rec.update(status=r["status"], obj=_clean(r["obj"]), bound=r["bound"],
                                        gap=_clean(r["gap"]) if r["gap"] is not None else None,
                                        time=r["time"], build_time=r.get("build_time"),
@@ -207,7 +226,8 @@ def cmd_selfcheck(args):
                 for setting in ("reduction", "augmentation"):
                     val, t, win = _alg_solve(inst, setting)
                     line = f"[selfcheck] {fam:7s} n={n:3d} seed={seed} {setting:12s} alg={val:.6f}"
-                    r = solve_gurobi(inst, setting, time_limit=args.time_limit, threads=args.threads)
+                    r = solve_gurobi(inst, setting, time_limit=args.time_limit, threads=args.threads,
+                                     formulation=GUROBI_FORMULATION)
                     ok = True
                     if r["status"] == "optimal" and val < INF:
                         dev = (val - r["obj"]) / max(1.0, abs(r["obj"]))
@@ -232,7 +252,7 @@ def cmd_selfcheck(args):
 def cmd_eps(args):
     path = os.path.join(RES, "eps.jsonl")
     done = _done(path, ("n", "seed", "eps"))
-    n = args.n or 801
+    n = args.n or 1000
     for seed in range(args.reps):
         inst = None
         for eps in EPS_VALUES:
@@ -252,7 +272,7 @@ def main():
     ap.add_argument("--sizes", type=int, nargs="*", help="sizes for the solver comparison")
     ap.add_argument("--families", nargs="*", help="restrict to these families")
     ap.add_argument("--max-n", type=int, default=None, help="skip scaling sizes above this")
-    ap.add_argument("--time-limit", type=float, default=600.0, help="Gurobi time limit per run [s]")
+    ap.add_argument("--time-limit", type=float, default=30.0, help="Gurobi time limit per run [s]")
     ap.add_argument("--threads", type=int, default=1, help="Gurobi threads (1 = fair comparison)")
     ap.add_argument("--no-skip", dest="skip_after_timeout", action="store_false",
                     help="do not skip larger sizes after a solver timed out on all runs of a size")

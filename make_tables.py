@@ -35,16 +35,24 @@ FAMTEX = {"rrt": "\\emph{rrt}", "cat": "\\emph{cat}", "rrt-hc": "\\emph{rrt-hc}"
           "cat-hc": "\\emph{cat-hc}", "catA2": "\\emph{catA2}"}
 SCALING_ROWS = [("alg1", "rrt"), ("alg1", "cat"), ("alg2", "rrt-hc"), ("alg2", "cat-hc"),
                 ("alg2", "catA2"), ("alg3", "rrt"), ("alg3", "cat"), ("alg4", "rrt-hc"), ("alg4", "cat-hc")]
-FIT_MIN_N = {"catA2": 161}
-FIT_MIN_N_DEFAULT = 401
+FIT_MIN_N = {"catA2": 200}
+FIT_MIN_N_DEFAULT = 500
 
 
 def load(name):
     p = os.path.join(RES, name)
     if not os.path.exists(p):
         return []
+    out = []
     with open(p) as f:
-        return [json.loads(l) for l in f if l.strip()]
+        for l in f:
+            if not l.strip():
+                continue
+            try:
+                out.append(json.loads(l))
+            except json.JSONDecodeError:      # line cut off by a crash / restart
+                print(f"  skipped a damaged line in {name}")
+    return out
 
 
 def fmt(x, nd=2):
@@ -74,13 +82,29 @@ def fmt_ms(t):
     return f"{v:.2f}"
 
 
+def fmt_s(t):
+    """Time in seconds with at least two significant digits (no ms)."""
+    if t is None:
+        return "--"
+    if t >= 100:
+        return f"{t:,.0f}".replace(",", "\\,")
+    if t >= 10:
+        return f"{t:.1f}"
+    if t >= 1:
+        return f"{t:.2f}"
+    d = 1 - int(math.floor(math.log10(t))) if t > 0 else 3
+    return f"{t:.{d}f}"
+
+
 def fmt_sci(x):
     if x is None or (isinstance(x, float) and (math.isnan(x) or math.isinf(x))):
         return MISSING
     if x == 0:
         return "0"
     e = int(math.floor(math.log10(abs(x))))
-    m = x / 10 ** e
+    m = round(x / 10 ** e, 1)
+    if m >= 10:                        # 9.96 -> 10.0 must become 1.0 * 10^(e+1)
+        m, e = m / 10, e + 1
     return f"{m:.1f}\\cdot 10^{{{e}}}"
 
 
@@ -162,6 +186,8 @@ def scaling_tables(macros):
         macros["RDevalsPerN"] = fmt(mean(ratios)) if ratios else MISSING
         ratiosB = [r["stats"]["n_B0"] / r["n"] for r in allA2 if r["n"] == nA]
         macros["RBzeroPerN"] = fmt(mean(ratiosB)) if ratiosB else MISSING
+    a2 = [r for r in recs if r["alg"] == "alg2"]
+    macros["RKmaxAll"] = str(max(r["stats"]["K"] for r in a2)) if a2 else MISSING
     hc = [r for r in recs if r["alg"] == "alg2" and r["family"] in ("rrt-hc", "cat-hc")]
     macros["RDevalsHcMax"] = str(max(r["stats"]["n_D1_evals"] for r in hc)) if hc else MISSING
     bp = [r["stats"]["n_breakpoints_C1"] for r in recs if r["alg"] == "alg1"]
@@ -173,12 +199,25 @@ def scaling_tables(macros):
 SOLVED = ("optimal", "infeasible")
 
 
+def _rel(grb, ours):
+    """Delta = |F_Gurobi - F_ours| / |F_Gurobi|  (absolute difference if F_Gurobi = 0)."""
+    d = abs(grb - ours)
+    return d / abs(grb) if abs(grb) > 1e-12 else d
+
+
 def solvers_table(macros):
-    recs = load("solvers.jsonl")
+    raw = load("solvers.jsonl")
+    # keep the last record of every run and drop interrupted solver runs
+    last = {}
+    for r in raw:
+        if r["solver"] == "gurobi" and r["status"] not in ("optimal", "infeasible", "time_limit"):
+            continue
+        last[(r["family"], r["n"], r["seed"], r["setting"], r["solver"])] = r
+    recs = list(last.values())
     keys = ("RTimeLimit", "RRepsSolv", "RsolLargestN", "RgrbAtwoWins",
             "RgrbRuns", "RgrbOptimal", "RgrbMaxDev", "RgrbInconsistent", "RgrbAllSolvedRed",
             "RgrbAllSolvedAug", "RspeedupRed", "RspeedupAug", "RgrbSolvedLargest", "RgrbRunsLargest",
-            "RgrbMaxGap")
+            "RtlRuns", "RtlNoSol", "RtlBoundZero", "RtlMedRatio", "RtlMaxRatio")
     for k in keys:
         macros[k] = MISSING
     if not recs:
@@ -199,34 +238,49 @@ def solvers_table(macros):
         a = opt.get((r["family"], r["n"], r["seed"], r["setting"]))
         return None if a is None else a["obj"]
 
-    def dev(r):                           # relative deviation ours vs Gurobi (solved runs)
+    def dev(r):                           # Delta on runs solved to optimality
         o = opt_of(r)
         if r["status"] != "optimal" or o is None or r["obj"] is None:
             return None
-        return abs((o - r["obj"]) / max(1.0, abs(r["obj"])))
+        return _rel(r["obj"], o)
 
+    def inc_ratio(r):                     # incumbent / optimum for runs at the time limit
+        o = opt_of(r)
+        if r["status"] != "time_limit" or r["obj"] is None or not o:
+            return None
+        return r["obj"] / o
+
+    fmt_ratio = lambda x: ("--" if x is None else f"{x:,.0f}".replace(",", "\\,") if x >= 100
+                           else f"{x:.1f}" if x >= 10 else f"{x:.2f}")
     if Gr:
         gs = [r for r in Gr if r["status"] in SOLVED]
         bad = sum(1 for r in gs if (r["status"] == "infeasible") != (opt_of(r) is None))
         dv = [dev(r) for r in gs if dev(r) is not None]
-        gaps = [r["gap"] for r in Gr if r["status"] == "time_limit" and r.get("gap") is not None]
+        tl = [r for r in Gr if r["status"] == "time_limit"]
+        ir = [inc_ratio(r) for r in tl if inc_ratio(r) is not None]
         macros["RgrbRuns"] = str(len(Gr))
         macros["RgrbOptimal"] = str(len(gs))
         macros["RgrbMaxDev"] = fmt_sci(max(dv)) if dv else MISSING
         macros["RgrbInconsistent"] = str(bad)
-        macros["RgrbMaxGap"] = fmt(100 * max(gaps), 1) if gaps else "--"
+        macros["RtlRuns"] = str(len(tl))
+        macros["RtlNoSol"] = str(sum(1 for r in tl if r["obj"] is None))
+        bz = [r for r in tl if r.get("bound") is not None and not (isinstance(r["bound"], float) and math.isnan(r["bound"]))]
+        macros["RtlBoundZero"] = str(sum(1 for r in bz if abs(r["bound"]) <= 1e-6))
+        macros["RtlMedRatio"] = fmt_ratio(median(ir)) if ir else "--"
+        macros["RtlMaxRatio"] = fmt_ratio(max(ir)) if ir else "--"
 
-    lines = ["\\begin{table}[htbp]\n\\centering\n\\small",
+    lines = ["\\begin{table}[htbp]\n\\centering\n\\footnotesize\\setlength{\\tabcolsep}{4pt}",
              "\\caption{Our algorithms against Gurobi on the exact MIQCP (time limit "
-             f"{macros['RTimeLimit']}\\,s, all families pooled). Times are means; \\#opt: runs Gurobi "
-             "solved to proven optimality, and its time is the mean over these runs; ratio: median of "
-             "Gurobi's time divided by ours over these runs; gap: largest final MIP gap of the runs that "
-             "reached the time limit; $\\Delta$: largest relative deviation between Gurobi's optimum and "
-             "ours.}",
+             f"{macros['RTimeLimit']}\\,s, all families pooled). Times are means in seconds. "
+             "\\#opt: runs that Gurobi solved to proven optimality or infeasibility, its time being the mean "
+             "over these runs; ratio: median of Gurobi's time divided by ours over these runs; $\\Delta$: "
+             "largest value of $|F_{\\mathrm{Gurobi}}-F_{\\mathrm{ours}}|/|F_{\\mathrm{Gurobi}}|$ over these "
+             "runs. For the runs stopped at the time limit, sol.: runs in which Gurobi had found a feasible "
+             "solution, and $F/F^*$: median ratio of its value to the optimum.}",
              "\\label{tab:solvers}",
-             "\\begin{tabular}{lrrr|rrrrr}\n\\hline",
-             " & & & Ours & \\multicolumn{5}{c}{Gurobi (MIQCP)} \\\\",
-             "Setting & $n$ & runs & [ms] & \\#opt & [s] & ratio & gap & $\\Delta$ \\\\\n\\hline"]
+             "\\begin{tabular}{lrrr|rrrr|rr}\n\\hline",
+             " & & & Ours & \\multicolumn{4}{c|}{Gurobi, solved} & \\multicolumn{2}{c}{Gurobi, time limit} \\\\",
+             "Setting & $n$ & runs & [s] & \\#opt & [s] & ratio & $\\Delta$ & sol. & $F/F^*$ \\\\\n\\hline"]
     for setting in ("reduction", "augmentation"):
         k = "Red" if setting == "reduction" else "Aug"
         last_all, speed, first = None, None, True
@@ -235,11 +289,11 @@ def solvers_table(macros):
             if not A:
                 continue
             cells = [setting.capitalize() if first else "", str(n), str(len(A)),
-                     fmt_ms(mean(r["time"] for r in A))]
+                     fmt_s(mean(r["time"] for r in A))]
             first = False
             R = [r for r in Gr if r["setting"] == setting and r["n"] == n]
             if not R:
-                cells += ["--"] * 5
+                cells += ["--"] * 6
             else:
                 sol = [r for r in R if r["status"] in SOLVED]
                 ratios = []
@@ -247,13 +301,15 @@ def solvers_table(macros):
                     a = [x for x in A if (x["family"], x["seed"]) == (r["family"], r["seed"])]
                     if a:
                         ratios.append(r["time"] / max(a[0]["time"], 1e-9))
-                gaps = [r["gap"] for r in R if r["status"] == "time_limit" and r.get("gap") is not None]
                 dv = [dev(r) for r in sol if dev(r) is not None]
+                tl = [r for r in R if r["status"] == "time_limit"]
+                ir = [inc_ratio(r) for r in tl if inc_ratio(r) is not None]
                 cells += [f"{len(sol)}/{len(R)}",
-                          fmt_time(mean(r["time"] for r in sol)) if sol else "--",
+                          fmt_s(mean(r["time"] for r in sol)) if sol else "--",
                           (f"{median(ratios):,.0f}".replace(",", "\\,")) if ratios else "--",
-                          (f"{100 * max(gaps):.0f}\\%") if gaps else "--",
-                          ("$" + fmt_sci(max(dv)) + "$") if dv else "--"]
+                          ("$" + fmt_sci(max(dv)) + "$") if dv else "--",
+                          f"{sum(1 for r in tl if r['obj'] is not None)}/{len(tl)}" if tl else "--",
+                          fmt_ratio(median(ir)) if ir else "--"]
                 if sol and len(sol) == len(R):
                     last_all = n
                     speed = median(ratios) if ratios else None
@@ -323,9 +379,10 @@ def figure(curves, grb, epsby):
     plt.rcParams.update({"font.size": 8, "axes.spines.top": False, "axes.spines.right": False,
                          "axes.edgecolor": "#888888", "axes.labelcolor": "#222222",
                          "xtick.color": "#444444", "ytick.color": "#444444", "lines.linewidth": 1.4})
-    npan = 2 + (grb is not None)
-    fig, axs = plt.subplots(1, npan, figsize=(7.2 if npan == 3 else 6.3, 3.1),
-                            gridspec_kw=dict(width_ratios=[1.25] + [1.0] * (npan - 1)))
+    npan = 1 + (grb is not None)             # (a) running times, (b) ours vs Gurobi
+    fig, axs = plt.subplots(1, npan, figsize=(6.6 if npan == 2 else 4.2, 3.2), squeeze=False,
+                            gridspec_kw=dict(width_ratios=[1.2] + [1.0] * (npan - 1)))
+    axs = axs[0]
     ax = axs[0]
     for (alg, fam), pts in curves.items():
         if not pts:
@@ -348,7 +405,7 @@ def figure(curves, grb, epsby):
     if grb is not None:
         ax = axs[k]; k += 1
         SCOL = {"alg": "#2a78d6", "gurobi": "#1baf7a"}
-        SNAME = {"alg": "ours", "gurobi": "Gurobi (MIQCP)"}
+        SNAME = {"alg": "ours", "gurobi": "Gurobi"}
         for sv in ("alg", "gurobi"):
             for setting, ls, mk in (("reduction", "-", "o"), ("augmentation", "--", "s")):
                 rs = [r for r in grb if r["solver"] == sv and r["setting"] == setting]
@@ -367,17 +424,9 @@ def figure(curves, grb, epsby):
         lo, hi = ax.get_ylim()
         ax.set_ylim(lo / 30, hi)                     # free space for the legend
         ax.legend(fontsize=6, frameon=False, loc="lower right")
-    if epsby:
-        ax = axs[k]
-        es = sorted(epsby, reverse=True)
-        xs = [math.log10(1 / e) for e in es]
-        ax.plot(xs, [mean(r["n_F_evals"] for r in epsby[e]) for e in es], "-o", ms=3, color="#2a78d6")
-        ax.set_xlabel(r"$\log_{10}(1/\varepsilon)$"); ax.set_ylabel("evaluations of $F_i^{+}$")
-        ax2 = ax.twinx() if False else None
-        ax.set_title(f"({'c' if grb is not None else 'b'}) accuracy, Alg. {ALGNUM['alg3']}", loc="left", fontsize=8)
     fig.tight_layout(rect=(0, 0.2, 1, 1))
     fig.legend(handles_a, labels_a, loc="lower center", ncol=5, fontsize=6, frameon=False,
-               title="panel (a): colour = algorithm, line style = family", title_fontsize=6)
+               title="panel (a): color = algorithm, line style = family", title_fontsize=6)
     fig.savefig(os.path.join(OUT, "iqcp_scaling.pdf"))
     fig.savefig(os.path.join(OUT, "iqcp_scaling.png"), dpi=160)
 

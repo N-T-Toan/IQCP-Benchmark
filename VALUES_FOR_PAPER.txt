@@ -1,56 +1,53 @@
-VALUES FOR computational_results_plain.tex
-(in the order in which the bold ?? appear; '?? (not run)' = experiment missing)
+VALUES FOR THE PAPER
 
  1. [RPython]  Python version:  3.13.7
  2. [RCpu]  CPU:  Intel64 Family 6 Model 142 Stepping 12, GenuineIntel
  3. [RRam]  memory in GB:  ?? (not run)
  4. [RGurobi]  Gurobi version:  12.0.3
- 5. [RTimeLimit]  time limit [s]:  600
+ 5. [RTimeLimit]  time limit [s]:  30
  6. [RRepsSolv]  instances per family and size (solvers):  5
- 7. [RTimeLimit]  time limit in the caption of Table tab:solvers:  600
- 8. [RgrbOptimal]  runs Gurobi solved to optimality:  320
- 9. [RgrbMaxDev]  largest deviation ours vs Gurobi:  4.2x 10^{-7}
-10. [RgrbAtwoWins]  runs whose optimum is attained under Assumption 2:  165
-11. [RgrbAllSolvedRed]  Gurobi solved all runs up to n = (reduction):  2049
-12. [RgrbAllSolvedAug]  Gurobi solved all runs up to n = (augmentation):  2049
-13. [RspeedupRed]  median slow-down of Gurobi (reduction):  147
+ 7. [RTimeLimit]  time limit in the caption of Table tab:solvers:  30
+ 8. [RgrbOptimal]  runs Gurobi solved to optimality:  209
+ 9. [RgrbMaxDev]  largest deviation ours vs Gurobi:  1.4x 10^{-7}
+10. [RgrbAtwoWins]  runs whose optimum is attained under Assumption 2:  138
+11. [RgrbAllSolvedRed]  Gurobi solved all runs up to n = (reduction):  1000
+12. [RgrbAllSolvedAug]  Gurobi solved all runs up to n = (augmentation):  2000
+13. [RspeedupRed]  median slow-down of Gurobi (reduction):  103
 14. [RspeedupAug]  median slow-down of Gurobi (augmentation):  2
-15. [RgrbMaxGap]  largest final MIP gap of Gurobi at the time limit [%]:  --
-16. [RReps]  instances per entry in Table tab:runtimes:  10
-17. [RexpMin]  smallest exponent p (without catA2):  0.97
-18. [RexpMax]  largest exponent p (without catA2):  1.73
-19. [RexpAtwoCatAtwo]  exponent p for catA2:  2.46
-20. [RKmax]  largest K:  5
-21. [RepsTimeRatio]  time ratio eps=1e-8 / eps=1e-2:  2.9
+15. [RtlRuns]  runs stopped at the time limit:  71
+16. [RtlNoSol]  of these, runs without any feasible solution:  31
+17. [RtlMedRatio]  median ratio incumbent / optimum at the time limit:  11.5
+18. [RReps]  instances per entry in Table tab:runtimes:  10
+19. [RexpMin]  smallest exponent p (without catA2):  1.01
+20. [RexpMax]  largest exponent p (without catA2):  1.89
+21. [RexpAtwoCatAtwo]  exponent p for catA2:  2.29
+22. [RKmaxAll]  largest K (all instances):  13
+23. [RKmax]  largest K on catA2:  2
+24. [RepsTimeRatio]  time ratio eps=1e-8 / eps=1e-2:  2.8
 
-ROWS OF TABLE tab:solvers (copy the numbers into the empty cells):
-Reduction & 17 & 20 & 0.99 & 20/20 & 0.06 & 66 & -- & $3.2\cdot 10^{-12}$ \\
- & 33 & 20 & 2.86 & 20/20 & 0.10 & 44 & -- & $5.1\cdot 10^{-10}$ \\
- & 65 & 20 & 4.98 & 20/20 & 0.22 & 67 & -- & $2.6\cdot 10^{-10}$ \\
- & 129 & 20 & 16.4 & 20/20 & 0.46 & 39 & -- & $9.5\cdot 10^{-10}$ \\
- & 257 & 20 & 22.8 & 20/20 & 1.04 & 55 & -- & $1.5\cdot 10^{-9}$ \\
- & 513 & 20 & 71.2 & 20/20 & 3.38 & 56 & -- & $7.8\cdot 10^{-9}$ \\
- & 1025 & 20 & 123 & 20/20 & 10.34 & 87 & -- & $5.7\cdot 10^{-8}$ \\
- & 2049 & 20 & 231 & 20/20 & 28.89 & 147 & -- & $1.1\cdot 10^{-8}$ \\
-Augmentation & 17 & 20 & 6.48 & 20/20 & 0.04 & 7 & -- & $5.2\cdot 10^{-8}$ \\
- & 33 & 20 & 14.3 & 20/20 & 0.07 & 5 & -- & $3.5\cdot 10^{-8}$ \\
- & 65 & 20 & 36.1 & 20/20 & 0.12 & 4 & -- & $5.9\cdot 10^{-9}$ \\
- & 129 & 20 & 64.1 & 20/20 & 0.24 & 4 & -- & $2.7\cdot 10^{-9}$ \\
- & 257 & 20 & 203 & 20/20 & 0.41 & 2 & -- & $5.8\cdot 10^{-8}$ \\
- & 513 & 20 & 436 & 20/20 & 0.97 & 2 & -- & $1.3\cdot 10^{-9}$ \\
- & 1025 & 20 & 1\,196 & 20/20 & 2.72 & 3 & -- & $5.1\cdot 10^{-8}$ \\
- & 2049 & 20 & 3\,298 & 20/20 & 6.90 & 2 & -- & $4.2\cdot 10^{-7}$ \\
+ROWS OF TABLE tab:solvers
+Reduction & 100 & 20 & 0.013 & 20/20 & 0.30 & 40 & $3.1\cdot 10^{-9}$ & -- & -- \\
+ & 200 & 20 & 0.024 & 20/20 & 0.61 & 38 & $1.1\cdot 10^{-9}$ & -- & -- \\
+ & 500 & 20 & 0.056 & 20/20 & 3.07 & 55 & $4.8\cdot 10^{-9}$ & -- & -- \\
+ & 1000 & 20 & 0.12 & 20/20 & 9.67 & 103 & $6.5\cdot 10^{-9}$ & -- & -- \\
+ & 2000 & 20 & 0.26 & 10/20 & 17.4 & 61 & $8.4\cdot 10^{-9}$ & 8/10 & 9.37 \\
+ & 5000 & 20 & 0.58 & 3/20 & 19.7 & 34 & $2.1\cdot 10^{-10}$ & 11/17 & 34.3 \\
+ & 10000 & 20 & 2.37 & 0/20 & -- & -- & -- & 8/20 & 541 \\
+Augmentation & 100 & 20 & 0.067 & 20/20 & 0.19 & 3 & $5.8\cdot 10^{-10}$ & -- & -- \\
+ & 200 & 20 & 0.12 & 20/20 & 0.35 & 3 & $6.8\cdot 10^{-8}$ & -- & -- \\
+ & 500 & 20 & 0.42 & 20/20 & 1.14 & 4 & $1.4\cdot 10^{-7}$ & -- & -- \\
+ & 1000 & 20 & 1.20 & 20/20 & 2.91 & 3 & $5.8\cdot 10^{-8}$ & -- & -- \\
+ & 2000 & 20 & 3.87 & 20/20 & 7.93 & 2 & $1.2\cdot 10^{-7}$ & -- & -- \\
+ & 5000 & 20 & 13.9 & 16/20 & 18.1 & 1 & $6.6\cdot 10^{-8}$ & 2/4 & 1.03 \\
+ & 10000 & 20 & 68.0 & 0/20 & -- & -- & -- & 11/20 & 1.00 \\
 
 ROWS OF TABLE tab:runtimes:
-Alg.~\ref{alg1} & \emph{rrt} & 0.70 & 1.48 & 2.66 & 5.12 & 12.3 & 23.5 & 57.9 & 1.11 \\
-Alg.~\ref{alg1} & \emph{cat} & 2.80 & 7.45 & 28.1 & 59.0 & 112 & 301 & 808 & 1.21 \\
-Alg.~\ref{alg:A2} & \emph{rrt-hc} & 11.0 & 24.6 & 58.7 & 176 & 297 & 256 & 7\,810 & 1.47 \\
-Alg.~\ref{alg:A2} & \emph{cat-hc} & 20.1 & 34.1 & 73.4 & 157 & 359 & 627 & 1\,057 & 0.97 \\
-Alg.~\ref{alg:A2} & \emph{catA2} & 5.30 & 25.6 & 151 & 819 & 4\,082 & 25\,952 &  & 2.46 \\
-Alg.~\ref{alg3} & \emph{rrt} & 12.2 & 17.9 & 84.7 & 215 & 684 & 2\,104 & 9\,622 & 1.70 \\
-Alg.~\ref{alg3} & \emph{cat} & 18.6 & 38.3 & 106 & 263 & 283 & 1\,661 & 4\,719 & 1.36 \\
-Alg.~\ref{alg4} & \emph{rrt-hc} & 60.7 & 128 & 262 & 737 & 2\,132 & 7\,344 & 22\,446 & 1.62 \\
-Alg.~\ref{alg4} & \emph{cat-hc} & 75.3 & 133 & 387 & 1\,136 & 3\,702 & 15\,253 & 41\,642 & 1.73 \\
-
-FIGURE: upload latex/iqcp_scaling.pdf to Overleaf and replace the \fbox{...}
-        by  \includegraphics[width=\textwidth]{iqcp_scaling.pdf}
+Alg.~\ref{alg1} & \emph{rrt} & 0.64 & 1.48 & 4.03 & 7.36 & 14.8 & 44.7 & 75.7 & 1.01 \\
+Alg.~\ref{alg1} & \emph{cat} & 1.13 & 3.03 & 12.0 & 30.5 & 91.6 & 607 & 1\,647 & 1.69 \\
+Alg.~\ref{alg:A2} & \emph{rrt-hc} & 15.4 & 33.4 & 66.6 & 116 & 258 & 850 & 1\,741 & 1.12 \\
+Alg.~\ref{alg:A2} & \emph{cat-hc} & 10.0 & 26.0 & 59.3 & 133 & 257 & 837 & 2\,137 & 1.19 \\
+Alg.~\ref{alg:A2} & \emph{catA2} & 101 & 619 & 5\,841 & 27\,196 & 119\,760 &  &  & 2.29 \\
+Alg.~\ref{alg3} & \emph{rrt} & 10.6 & 25.9 & 101 & 381 & 864 & 5\,276 & 16\,490 & 1.69 \\
+Alg.~\ref{alg3} & \emph{cat} & 12.4 & 23.9 & 77.5 & 177 & 482 & 4\,160 & 11\,779 & 1.75 \\
+Alg.~\ref{alg4} & \emph{rrt-hc} & 40.5 & 86.3 & 305 & 952 & 3\,820 & 13\,850 & 50\,438 & 1.69 \\
+Alg.~\ref{alg4} & \emph{cat-hc} & 63.4 & 130 & 449 & 1\,291 & 4\,855 & 30\,835 & 119\,734 & 1.89 \\

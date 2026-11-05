@@ -162,9 +162,12 @@ def parent_rrt(n: int, rng: random.Random) -> List[int]:
 
 
 def parent_cat(n: int) -> List[int]:
-    """Caterpillar: two spines of length m=(n-1)/4 leave v*, every spine vertex
-    carries one pendant leaf.  Requires n = 4m+1."""
-    assert (n - 1) % 4 == 0, "caterpillar sizes must satisfy n = 4m+1"
+    """Caterpillar: two spines of length m=(n-1)//4 leave v*, every spine vertex
+    carries one pendant leaf.  If n-1 is not a multiple of 4, the remaining
+    r = (n-1) - 4m <= 3 vertices are extra leaves of the last vertex of the
+    second spine, so that any n >= 5 is possible (n = 4m+1 gives r = 0, the
+    caterpillar used before)."""
+    assert n >= 5, "caterpillars need n >= 5"
     m = (n - 1) // 4
     par = [-1]
     for _side in range(2):
@@ -174,6 +177,8 @@ def parent_cat(n: int) -> List[int]:
             par.append(prev)          # spine vertex
             par.append(s)             # pendant leaf
             prev = s
+    while len(par) < n:               # r extra leaves (T_2 side)
+        par.append(prev)
     return par
 
 

@@ -1,0 +1,169 @@
+\section{Computational results}
+\label{sec:comp}
+
+Since no other method is known for the IQCP with simultaneous modification of
+lead times and capacities, we compare our algorithms with the general-purpose
+approach of solving a mathematical programming model of the problem, and we
+measure how their running times grow with the size of the tree.
+
+\subsection{Setting}
+
+Algorithms~\ref{alg1}, \ref{alg:A2}, \ref{alg3} and~\ref{alg4} were
+implemented in Python~3.13.7 as stated, with $\varepsilon=10^{-6}$ in the
+augmentation setting; the implementation reproduces
+Examples~\ref{exp1}--\ref{exp4} exactly. All runs used a single core of an
+Intel Core~i7-10610U processor (1.80\,GHz)
+with 16\,GB of memory under Windows~11. The code and instances are available at
+\texttt{https://github.com/N-T-Toan/IQCP-Benchmark}. % repository URL
+
+All instances use $\sigma=60$, lead times in $\{5,\dots,40\}$, capacities in
+$\{1,\dots,15\}$, unit costs $\alpha^\pm\in\{5,\dots,40\}$ and
+$\beta^\pm\in\{50,\dots,300\}$, $\bar x^-=\ell\,U(0.5,1)$,
+$\bar y^-=c\,U(0.3,0.9)$, $\bar x^+=\ell\,U(0.5,2)$ and $\bar y^+=c\,U(1,4)$ on
+$T_1$ ($\bar y^+=0$ on $T_2$); instances in which $v^*$ is already a center are
+redrawn. We use random recursive trees (\emph{rrt}, paths of length
+$\Theta(\log n)$) and caterpillars with two spines leaving $v^*$ (\emph{cat},
+paths of length $\Theta(n)$). In the variants \emph{rrt-hc} and \emph{cat-hc}
+all capacities of $T_2$ exceed those of $T_1$, which by
+Lemma~\ref{lem:filter} is the configuration in which
+Assumption~\ref{assumption2} is attainable. The family \emph{catA2} is the
+worst case of Algorithm~\ref{alg:A2}: the spine capacities of $T_1$ decrease
+strictly, so that $\mathcal B^c$ has $\Theta(n)$ elements in
+$[\underline\tau,\overline\tau]$. The trees have
+$n\in\{100,200,500,1000,2000,5000,10000\}$ vertices, and up to $n=2000$ for
+\emph{catA2}.
+
+\subsection{Comparison with Gurobi}
+\label{subsec:comp-gurobi}
+
+We model the full IQCP without using any structural result of this paper:
+all edges may be modified and any branch of $v^*$ may become the primary
+subtree. With $w(e)=\sigma/\tilde c(e)$, the quickest distance of a leaf is
+$\tilde\ell(P_{v^*t})+\max_{e\in P_{v^*t}}w(e)$; the maxima are modelled with
+binary variables and Theorem~\ref{theo1} with binaries selecting the assumption, the primary branch and $t^{**}$ (the complete model is stated in Appendix~\ref{app:model}). Imposing
+$\tilde c(e)\,w(e)=\sigma$ exactly gives a nonconvex mixed-integer
+quadratically constrained program (MIQCP), which we solve to global
+optimality with Gurobi~12.0.3. Since the bilinear constraints cannot be
+handled exactly by linear mixed-integer solvers, Gurobi is the natural exact
+benchmark. It ran on one thread with a time limit of 30\,s, on five
+instances per family and size, that is, 20 instances per size and setting.
+
+\begin{table}[htbp]
+\centering
+\footnotesize\setlength{\tabcolsep}{4pt}
+\caption{Our algorithms against Gurobi on the exact MIQCP (time limit 30\,s,
+all families pooled). Times are means in seconds. \#opt: runs that Gurobi
+solved to proven optimality or infeasibility, its time being the mean over
+these runs; ratio: median of Gurobi's time divided by ours over these runs;
+$\Delta$: largest value of
+$|F_{\mathrm{Gurobi}}-F_{\mathrm{ours}}|/|F_{\mathrm{Gurobi}}|$ over these
+runs. For the runs stopped at the time limit, sol.: runs in which Gurobi had
+found a feasible solution, and $F/F^*$: median ratio of its value to the
+optimum.}
+\label{tab:solvers}
+\begin{tabular}{lrrr|rrrr|rr}
+\hline
+ & & & Ours & \multicolumn{4}{c|}{Gurobi, solved} & \multicolumn{2}{c}{Gurobi, time limit} \\
+Setting & $n$ & runs & [s] & \#opt & [s] & ratio & $\Delta$ & sol. & $F/F^*$ \\
+\hline
+Reduction & 100 & 20 & 0.013 & 20/20 & 0.30 & 40 & $3.1\cdot 10^{-9}$ & -- & -- \\
+ & 200 & 20 & 0.024 & 20/20 & 0.61 & 38 & $1.1\cdot 10^{-9}$ & -- & -- \\
+ & 500 & 20 & 0.056 & 20/20 & 3.07 & 55 & $4.8\cdot 10^{-9}$ & -- & -- \\
+ & 1000 & 20 & 0.12 & 20/20 & 9.67 & 103 & $6.5\cdot 10^{-9}$ & -- & -- \\
+ & 2000 & 20 & 0.26 & 10/20 & 17.4 & 61 & $8.4\cdot 10^{-9}$ & 8/10 & 9.37 \\
+ & 5000 & 20 & 0.58 & 3/20 & 19.7 & 34 & $2.1\cdot 10^{-10}$ & 11/17 & 34.3 \\
+ & 10000 & 20 & 2.37 & 0/20 & -- & -- & -- & 8/20 & 541 \\
+\hline
+Augmentation & 100 & 20 & 0.067 & 20/20 & 0.19 & 3 & $5.8\cdot 10^{-10}$ & -- & -- \\
+ & 200 & 20 & 0.12 & 20/20 & 0.35 & 3 & $6.8\cdot 10^{-8}$ & -- & -- \\
+ & 500 & 20 & 0.42 & 20/20 & 1.14 & 4 & $1.4\cdot 10^{-7}$ & -- & -- \\
+ & 1000 & 20 & 1.20 & 20/20 & 2.91 & 3 & $5.8\cdot 10^{-8}$ & -- & -- \\
+ & 2000 & 20 & 3.87 & 20/20 & 7.93 & 2 & $1.2\cdot 10^{-7}$ & -- & -- \\
+ & 5000 & 20 & 13.9 & 16/20 & 18.1 & 1 & $6.6\cdot 10^{-8}$ & 2/4 & 1.03 \\
+ & 10000 & 20 & 68.0 & 0/20 & -- & -- & -- & 11/20 & 1.00 \\
+\hline
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{iqcp_scaling.pdf}
+\caption{(a) Running time of the four algorithms (color: algorithm, line
+style: family; reference slopes $2$ and $3$). (b) Our algorithms and Gurobi
+(solid: reduction, dashed: augmentation; dotted: time limit; runs stopped at
+the time limit count with 30\,s).}
+\label{fig:scaling}
+\end{figure}
+
+Table~\ref{tab:solvers} and Figure~\ref{fig:scaling}(b) summarise the
+comparison. Gurobi solved 209 of the 280 runs to proven optimality or infeasibility. On
+the single infeasible instance our algorithms also report infeasibility, and
+on the other runs our value coincides with Gurobi's up to
+$\Delta\le1.4\cdot10^{-7}$, which is within the accuracy $\varepsilon$ of the
+ternary search and the optimality tolerance of Gurobi. Over all 280 instances,
+the optimum is attained under Assumption~\ref{assumption2} in 138 cases, so
+Algorithms~\ref{alg:A2} and~\ref{alg4} are tested as thoroughly as
+Algorithms~\ref{alg1} and~\ref{alg3}.
+
+In the reduction setting Gurobi solved every run up to $n=1000$, where it was
+slower than our algorithms by a median factor of 103; from $n=2000$ on it
+reached the time limit increasingly often and solved no run with
+$n=10000$, while our algorithms needed at most 5.2\,s on any instance. In the
+augmentation setting the gap is smaller: Gurobi solved every run up to
+$n=2000$, slower by median factors between 2 and 4, and its running time is
+close to ours for $n=5000$; for $n=10000$ it solved no run, whereas our
+algorithms needed 68\,s on average. Gurobi stopped at the time limit in 71
+runs. In 31 of them it had not found any feasible solution. In the reduction
+setting the solutions it did find cost a median of 9.4, 34 and 541 times the
+optimum for $n=2000$, $5000$ and $10000$; in the augmentation setting they
+were mostly optimal or close to it, but Gurobi could not prove this within
+the time limit. Our implementation is plain Python, whereas Gurobi is
+compiled code; moreover, Gurobi's spatial branch-and-bound has no polynomial
+bound on its running time, while our algorithms carry the guarantees of
+Sections~\ref{sec3} and~\ref{sec4}.
+
+\subsection{Growth with the size of the instance}
+\label{subsec:comp-scaling}
+
+\begin{table}[htbp]
+\centering
+\small\setlength{\tabcolsep}{4.5pt}
+\caption{Mean running time in milliseconds (10 instances per entry) and
+exponent $p$ of a least-squares fit $t\approx Cn^{p}$ over $n\ge500$
+($n\ge200$ for \emph{catA2}, whose sizes end at $n=2000$).}
+\label{tab:runtimes}
+\begin{tabular}{ll rrrrrrr r}
+\hline
+Algorithm & Family & \multicolumn{7}{c}{$n$} & $p$ \\
+& & 100 & 200 & 500 & 1000 & 2000 & 5000 & 10000 & \\
+\hline
+Alg.~\ref{alg1}  & \emph{rrt}    & 0.64 & 1.48 & 4.03 & 7.36 & 14.8 & 44.7 & 75.7 & 1.01 \\
+Alg.~\ref{alg1}  & \emph{cat}    & 1.13 & 3.03 & 12.0 & 30.5 & 91.6 & 607 & 1\,647 & 1.69 \\
+Alg.~\ref{alg:A2} & \emph{rrt-hc} & 15.4 & 33.4 & 66.6 & 116 & 258 & 850 & 1\,741 & 1.12 \\
+Alg.~\ref{alg:A2} & \emph{cat-hc} & 10.0 & 26.0 & 59.3 & 133 & 257 & 837 & 2\,137 & 1.19 \\
+Alg.~\ref{alg:A2} & \emph{catA2}  & 101 & 619 & 5\,841 & 27\,196 & 119\,760 &  &  & 2.29 \\
+Alg.~\ref{alg3}  & \emph{rrt}    & 10.6 & 25.9 & 101 & 381 & 864 & 5\,276 & 16\,490 & 1.69 \\
+Alg.~\ref{alg3}  & \emph{cat}    & 12.4 & 23.9 & 77.5 & 177 & 482 & 4\,160 & 11\,779 & 1.75 \\
+Alg.~\ref{alg4}  & \emph{rrt-hc} & 40.5 & 86.3 & 305 & 952 & 3\,820 & 13\,850 & 50\,438 & 1.69 \\
+Alg.~\ref{alg4}  & \emph{cat-hc} & 63.4 & 130 & 449 & 1\,291 & 4\,855 & 30\,835 & 119\,734 & 1.89 \\
+\hline
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:runtimes} and Figure~\ref{fig:scaling}(a) report running times
+up to $n=10000$ with the exponent $p$ of a fit $t\approx Cn^{p}$. Apart from
+\emph{catA2}, the exponents lie between $1.01$ and $1.89$, below the
+worst-case bounds of Sections~\ref{sec3} and~\ref{sec4}, because on random
+trees the dynamic programs carry far fewer than $n$ breakpoints and few
+leaves pass the screening of \eqref{eq:prefix}. On \emph{catA2} the number of
+evaluations of \eqref{eq:D1} is $n/2$ and the exponent is $2.29$ against the
+bound $O(n^3)$. The number $K$ of additional breakpoints of $D_1^-$ never
+exceeded $13$ on any instance, and $2$ on \emph{catA2}, so the condition
+$K=O(n)$ of Theorem~\ref{theo:A2minus} held on all instances. Finally, the
+number of evaluations in the ternary search grows linearly in
+$\log(1/\varepsilon)$, and lowering
+$\varepsilon$ from $10^{-2}$ to $10^{-8}$ increases the running time only by a
+factor of $2.8$.
+
+
+%======================================================================

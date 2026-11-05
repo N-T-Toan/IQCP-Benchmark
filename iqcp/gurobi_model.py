@@ -1,8 +1,9 @@
 """Exact mathematical programming model of the full IQCP, solved by Gurobi.
 
-The relation w = sigma / c~ is imposed exactly by the bilinear equality
-c~ * w = sigma, so the model is a nonconvex MIQCP (Gurobi, NonConvex=2) and
-Gurobi's optimum is the exact IQCP optimum.
+The relation w = sigma / c~ is imposed by the bilinear equality c~ * w = sigma
+(nonconvex MIQCP, Gurobi NonConvex=2); in the augmentation setting the
+"tight" formulation uses the convex cone c~ * w >= sigma instead (see
+build_model).  Gurobi's optimum is the exact IQCP optimum in all cases.
 
 The model does NOT use any structural result of the manuscript: lead times may
 be modified on every edge, capacities on every edge allowed by the setting
@@ -30,7 +31,24 @@ import time
 from typing import Dict
 
 
-def build_model(inst, setting: str, gp, GRB, name: str = "iqcp"):
+FORMULATIONS = ("tight", "basic")
+
+
+def build_model(inst, setting: str, gp, GRB, name: str = "iqcp", formulation: str = "basic"):
+    """formulation = "basic" (default, used in the paper): the model of Appendix A, with one big-M constant
+    M_w and one M_Z for the whole tree and the bilinear equality ct*w = sigma
+    in both settings (nonconvex MIQCP).
+    formulation = "tight": the same model with
+      * a big-M constant of its own for every constraint, computed from bounds
+        of the variables involved (stronger LP relaxation), and
+      * in the augmentation setting the convex constraint ct*w >= sigma
+        (rotated second-order cone) instead of ct*w = sigma.  The cost
+        beta*(ct - c) increases with ct, so ct = sigma/w at every optimum and
+        the optimal value is unchanged; the model is a convex MISOCP.
+    Both formulations have the same optimal value; on the benchmark instances
+    the "tight" one was not faster (see compare_models.py)."""
+    assert formulation in FORMULATIONS, formulation
+    tight = formulation == "tight"
     red = setting == "reduction"
     n, sig = inst.n, inst.sigma
     par, ch = inst.parent, inst.children
@@ -38,6 +56,7 @@ def build_model(inst, setting: str, gp, GRB, name: str = "iqcp"):
     E = list(range(1, n))
     x, ct, w = {}, {}, {}
     caplo, caphi = {}, {}
+    sq = None
     for v in E:
         xb = inst.xm[v] if red else inst.xp[v]
         x[v] = m.addVar(lb=0.0, ub=xb, name=f"x[{v}]")
@@ -49,40 +68,60 @@ def build_model(inst, setting: str, gp, GRB, name: str = "iqcp"):
         if hi > lo + 1e-12:                       # modifiable capacity
             ct[v] = m.addVar(lb=lo, ub=hi, name=f"ct[{v}]")
             w[v] = m.addVar(lb=sig / hi, ub=sig / lo, name=f"w[{v}]")
-            m.addQConstr(ct[v] * w[v] == sig, name=f"bil[{v}]")
+            if tight and not red:
+                if sq is None:                    # sq = sqrt(sigma): sq^2 <= ct*w is a rotated cone
+                    sq = m.addVar(lb=sig ** 0.5, ub=sig ** 0.5, name="sqrt_sigma")
+                m.addQConstr(sq * sq <= ct[v] * w[v], name=f"soc[{v}]")
+            else:
+                m.addQConstr(ct[v] * w[v] == sig, name=f"bil[{v}]")
         else:                                       # fixed capacity
             ct[v] = None
             w[v] = sig / inst.c[v]
-    wmin = min(sig / caphi[v] for v in E)
-    wmax = max(sig / caplo[v] for v in E)
+    wlo = {v: sig / caphi[v] for v in E}            # bounds of w_v
+    whi = {v: sig / caplo[v] for v in E}
+    wmin, wmax = min(wlo.values()), max(whi.values())
     Mw = wmax - wmin
-    # path lengths and bottleneck terms
-    D, W, s = {0: 0.0}, {}, {}
+    # bounds of D_v and W_v along the paths
     sign = -1.0 if red else 1.0
-    Dub = {0: 0.0}
+    Dlb, Dub = {0: 0.0}, {0: 0.0}
+    Wlb, Wub = {}, {}
     for v in inst.order[1:]:
         p = par[v]
         Dub[v] = Dub[p] + inst.l[v] + (0.0 if red else inst.xp[v])
-        D[v] = m.addVar(lb=0.0, ub=Dub[v], name=f"D[{v}]")
+        Dlb[v] = Dlb[p] + inst.l[v] - (inst.xm[v] if red else 0.0)
+        Wlb[v] = wlo[v] if p == 0 else max(Wlb[p], wlo[v])
+        Wub[v] = whi[v] if p == 0 else max(Wub[p], whi[v])
+    D, W, s = {0: 0.0}, {}, {}
+    for v in inst.order[1:]:
+        p = par[v]
+        D[v] = m.addVar(lb=Dlb[v] if tight else 0.0, ub=Dub[v], name=f"D[{v}]")
         m.addConstr(D[v] == D[p] + inst.l[v] + sign * x[v], name=f"Ddef[{v}]")
         if p == 0:
             W[v] = w[v]
         else:
-            W[v] = m.addVar(lb=wmin, ub=wmax, name=f"W[{v}]")
+            W[v] = m.addVar(lb=Wlb[v] if tight else wmin, ub=Wub[v] if tight else wmax, name=f"W[{v}]")
             s[v] = m.addVar(vtype=GRB.BINARY, name=f"s[{v}]")
+            M1 = Wub[v] - Wlb[p] if tight else Mw
+            M2 = Wub[v] - wlo[v] if tight else Mw
             m.addConstr(W[v] >= W[p], name=f"Wge1[{v}]")
             m.addConstr(W[v] >= w[v], name=f"Wge2[{v}]")
-            m.addConstr(W[v] <= W[p] + Mw * (1 - s[v]), name=f"Wle1[{v}]")
-            m.addConstr(W[v] <= w[v] + Mw * s[v], name=f"Wle2[{v}]")
+            m.addConstr(W[v] <= W[p] + M1 * (1 - s[v]), name=f"Wle1[{v}]")
+            m.addConstr(W[v] <= w[v] + M2 * s[v], name=f"Wle2[{v}]")
     L = inst.leaves
-    Zub = max(Dub[t] for t in L) + wmax
-    MZ = Zub + wmax
-    Z = m.addVar(lb=0.0, ub=Zub, name="Z")
+    Qlb = {t: Dlb[t] + Wlb[t] for t in L}
+    Qub = {t: Dub[t] + Wub[t] for t in L}
+    if tight:
+        Zlb, Zub = max(Qlb.values()), max(Qub.values())
+    else:
+        Zlb, Zub = 0.0, max(Dub[t] for t in L) + wmax
+    MZ = max(Dub[t] for t in L) + 2 * wmax          # basic formulation
+    Z = m.addVar(lb=Zlb, ub=Zub, name="Z")
     a = {}
     for t in L:
         m.addConstr(Z >= D[t] + W[t], name=f"Zge[{t}]")
         a[t] = m.addVar(vtype=GRB.BINARY, name=f"a[{t}]")
-        m.addConstr(D[t] + W[t] >= Z - MZ * (1 - a[t]), name=f"att[{t}]")
+        Mt = Zub - Qlb[t] if tight else MZ
+        m.addConstr(D[t] + W[t] >= Z - Mt * (1 - a[t]), name=f"att[{t}]")
     B = ch[0]
     leaves_of = {b: [t for t in L if inst.branch[t] == b] for b in B}
     u = {b: m.addVar(vtype=GRB.BINARY, name=f"u[{b}]") for b in B}
@@ -99,7 +138,8 @@ def build_model(inst, setting: str, gp, GRB, name: str = "iqcp"):
         others = [t for t in L if inst.branch[t] != b]
         for t in others:
             g[b, t] = m.addVar(vtype=GRB.BINARY, name=f"g[{b},{t}]")
-            m.addConstr(Z <= D[t] + w[b] + MZ * (1 - g[b, t]), name=f"A2ii[{b},{t}]")
+            Mbt = max(0.0, Zub - Dlb[t] - wlo[b]) if tight else MZ
+            m.addConstr(Z <= D[t] + w[b] + Mbt * (1 - g[b, t]), name=f"A2ii[{b},{t}]")
         m.addConstr(gp.quicksum(g[b, t] for t in others) >= pb[b], name=f"A2t[{b}]")
     m.addConstr(gp.quicksum(pb[b] for b in B) >= m2, name="A2")
     # objective
@@ -111,12 +151,12 @@ def build_model(inst, setting: str, gp, GRB, name: str = "iqcp"):
             else:
                 obj += inst.bp[v] * (ct[v] - inst.c[v])
     m.setObjective(obj, GRB.MINIMIZE)
-    vars_ = dict(x=x, ct=ct, w=w, D=D, W=W, s=s, Z=Z, a=a, u=u, m1=m1, m2=m2, p=pb, g=g)
+    vars_ = dict(x=x, ct=ct, w=w, D=D, W=W, s=s, Z=Z, a=a, u=u, m1=m1, m2=m2, p=pb, g=g, sq=sq)
     return m, vars_
 
 
 def solve_gurobi(inst, setting: str, time_limit: float = 3600.0, threads: int = 1,
-                 mip_gap: float = 1e-6, verbose: bool = False) -> Dict:
+                 mip_gap: float = 1e-6, verbose: bool = False, formulation: str = "basic") -> Dict:
     import gurobipy as gp
     from gurobipy import GRB
 
@@ -125,11 +165,12 @@ def solve_gurobi(inst, setting: str, time_limit: float = 3600.0, threads: int = 
     env.setParam("OutputFlag", 1 if verbose else 0)
     env.start()
     with env:
-        m, _ = build_model(inst, setting, _EnvGp(gp, env), GRB)
+        m, _ = build_model(inst, setting, _EnvGp(gp, env), GRB, formulation=formulation)
         m.Params.TimeLimit = time_limit
         m.Params.Threads = threads
         m.Params.MIPGap = mip_gap
-        m.Params.NonConvex = 2                 # needed for c~ * w = sigma
+        if setting == "reduction" or formulation == "basic":
+            m.Params.NonConvex = 2             # needed for the equality c~ * w = sigma
         m.Params.FeasibilityTol = 1e-8
         m.Params.IntFeasTol = 1e-8
         m.Params.NumericFocus = 1
@@ -143,7 +184,8 @@ def solve_gurobi(inst, setting: str, time_limit: float = 3600.0, threads: int = 
             bound=m.ObjBound if st in (GRB.OPTIMAL, GRB.TIME_LIMIT) else float("nan"),
             gap=m.MIPGap if m.SolCount > 0 else float("inf"),
             time=m.Runtime, build_time=build, nodes=m.NodeCount,
-            nvars=m.NumVars, ncons=m.NumConstrs + m.NumQConstrs, nbin=m.NumBinVars)
+            nvars=m.NumVars, ncons=m.NumConstrs + m.NumQConstrs, nbin=m.NumBinVars,
+            formulation=formulation)
         m.dispose()
     return res
 

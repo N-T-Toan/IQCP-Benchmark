@@ -1,30 +1,28 @@
 \begin{table}[htbp]
 \centering
-\small
-\caption{Our algorithms against Gurobi on the exact MIQCP (time limit 600\,s, all families pooled). Times are means; \#opt: runs Gurobi solved to proven optimality, and its time is the mean over these runs; ratio: median of Gurobi's time divided by ours over these runs; gap: largest final MIP gap of the runs that reached the time limit; $\Delta$: largest relative deviation between Gurobi's optimum and ours.}
+\footnotesize\setlength{\tabcolsep}{4pt}
+\caption{Our algorithms against Gurobi on the exact MIQCP (time limit 30\,s, all families pooled). Times are means in seconds. \#opt: runs that Gurobi solved to proven optimality or infeasibility, its time being the mean over these runs; ratio: median of Gurobi's time divided by ours over these runs; $\Delta$: largest value of $|F_{\mathrm{Gurobi}}-F_{\mathrm{ours}}|/|F_{\mathrm{Gurobi}}|$ over these runs. For the runs stopped at the time limit, sol.: runs in which Gurobi had found a feasible solution, and $F/F^*$: median ratio of its value to the optimum.}
 \label{tab:solvers}
-\begin{tabular}{lrrr|rrrrr}
+\begin{tabular}{lrrr|rrrr|rr}
 \hline
- & & & Ours & \multicolumn{5}{c}{Gurobi (MIQCP)} \\
-Setting & $n$ & runs & [ms] & \#opt & [s] & ratio & gap & $\Delta$ \\
+ & & & Ours & \multicolumn{4}{c|}{Gurobi, solved} & \multicolumn{2}{c}{Gurobi, time limit} \\
+Setting & $n$ & runs & [s] & \#opt & [s] & ratio & $\Delta$ & sol. & $F/F^*$ \\
 \hline
-Reduction & 17 & 20 & 0.99 & 20/20 & 0.06 & 66 & -- & $3.2\cdot 10^{-12}$ \\
- & 33 & 20 & 2.86 & 20/20 & 0.10 & 44 & -- & $5.1\cdot 10^{-10}$ \\
- & 65 & 20 & 4.98 & 20/20 & 0.22 & 67 & -- & $2.6\cdot 10^{-10}$ \\
- & 129 & 20 & 16.4 & 20/20 & 0.46 & 39 & -- & $9.5\cdot 10^{-10}$ \\
- & 257 & 20 & 22.8 & 20/20 & 1.04 & 55 & -- & $1.5\cdot 10^{-9}$ \\
- & 513 & 20 & 71.2 & 20/20 & 3.38 & 56 & -- & $7.8\cdot 10^{-9}$ \\
- & 1025 & 20 & 123 & 20/20 & 10.34 & 87 & -- & $5.7\cdot 10^{-8}$ \\
- & 2049 & 20 & 231 & 20/20 & 28.89 & 147 & -- & $1.1\cdot 10^{-8}$ \\
+Reduction & 100 & 20 & 0.013 & 20/20 & 0.30 & 40 & $3.1\cdot 10^{-9}$ & -- & -- \\
+ & 200 & 20 & 0.024 & 20/20 & 0.61 & 38 & $1.1\cdot 10^{-9}$ & -- & -- \\
+ & 500 & 20 & 0.056 & 20/20 & 3.07 & 55 & $4.8\cdot 10^{-9}$ & -- & -- \\
+ & 1000 & 20 & 0.12 & 20/20 & 9.67 & 103 & $6.5\cdot 10^{-9}$ & -- & -- \\
+ & 2000 & 20 & 0.26 & 10/20 & 17.4 & 61 & $8.4\cdot 10^{-9}$ & 8/10 & 9.37 \\
+ & 5000 & 20 & 0.58 & 3/20 & 19.7 & 34 & $2.1\cdot 10^{-10}$ & 11/17 & 34.3 \\
+ & 10000 & 20 & 2.37 & 0/20 & -- & -- & -- & 8/20 & 541 \\
 \hline
-Augmentation & 17 & 20 & 6.48 & 20/20 & 0.04 & 7 & -- & $5.2\cdot 10^{-8}$ \\
- & 33 & 20 & 14.3 & 20/20 & 0.07 & 5 & -- & $3.5\cdot 10^{-8}$ \\
- & 65 & 20 & 36.1 & 20/20 & 0.12 & 4 & -- & $5.9\cdot 10^{-9}$ \\
- & 129 & 20 & 64.1 & 20/20 & 0.24 & 4 & -- & $2.7\cdot 10^{-9}$ \\
- & 257 & 20 & 203 & 20/20 & 0.41 & 2 & -- & $5.8\cdot 10^{-8}$ \\
- & 513 & 20 & 436 & 20/20 & 0.97 & 2 & -- & $1.3\cdot 10^{-9}$ \\
- & 1025 & 20 & 1\,196 & 20/20 & 2.72 & 3 & -- & $5.1\cdot 10^{-8}$ \\
- & 2049 & 20 & 3\,298 & 20/20 & 6.90 & 2 & -- & $4.2\cdot 10^{-7}$ \\
+Augmentation & 100 & 20 & 0.067 & 20/20 & 0.19 & 3 & $5.8\cdot 10^{-10}$ & -- & -- \\
+ & 200 & 20 & 0.12 & 20/20 & 0.35 & 3 & $6.8\cdot 10^{-8}$ & -- & -- \\
+ & 500 & 20 & 0.42 & 20/20 & 1.14 & 4 & $1.4\cdot 10^{-7}$ & -- & -- \\
+ & 1000 & 20 & 1.20 & 20/20 & 2.91 & 3 & $5.8\cdot 10^{-8}$ & -- & -- \\
+ & 2000 & 20 & 3.87 & 20/20 & 7.93 & 2 & $1.2\cdot 10^{-7}$ & -- & -- \\
+ & 5000 & 20 & 13.9 & 16/20 & 18.1 & 1 & $6.6\cdot 10^{-8}$ & 2/4 & 1.03 \\
+ & 10000 & 20 & 68.0 & 0/20 & -- & -- & -- & 11/20 & 1.00 \\
 \hline
 \end{tabular}
 \end{table}

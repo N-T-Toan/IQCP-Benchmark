@@ -1,39 +1,55 @@
-# IQCP benchmark – computational section of the manuscript
+# IQCP benchmark
 
-Our algorithms are compared with Gurobi on an exact model of the full IQCP.
+Code and data for the computational results of the paper on the inverse
+quickest 1-center problem (IQCP) on trees with simultaneous modification of
+lead times and capacities (reduction and augmentation settings). The
+algorithms of the paper are compared with Gurobi on an exact mixed-integer
+model of the full problem (Appendix A of the paper).
+
+## Files
 
 ```
-iqcp/instance.py       instances and random generators (rrt, cat, *-hc, catA2, star)
-iqcp/pwl.py            piecewise-linear functions + tree covering DP
-iqcp/algorithms.py     Algorithms 1-4 of the paper
-iqcp/gurobi_model.py   exact MIQCP model of the full IQCP, solved by Gurobi
-run_bench.py           the experiments, results go to results/*.jsonl
-make_tables.py         results -> latex/ (tables, figure)
-run_all.py             runs everything (checks, experiments, tables, values)
-tests/validate_lp.py   independent LP cross-check of the algorithms
-latex_src/computational_results_plain.tex   the section, with ?? to fill in
+iqcp/instance.py         instances, random generators (rrt, cat, rrt-hc, cat-hc, catA2, star)
+                         and the instance of Examples 1-4 (paper_example)
+iqcp/pwl.py              piecewise-linear functions and the tree covering dynamic program
+iqcp/algorithms.py       Algorithms 2-5 of the paper (alg1 ... alg4 in the code)
+iqcp/gurobi_model.py     the MIQCP of Appendix A ("basic", used in the paper) and the
+                         variant "tight" (constraint-wise big-M, conic form for augmentation)
+
+run_examples.py          Examples 1-4: algorithms and Gurobi against the hand computation
+                         -> EXAMPLES_REPORT.txt
+solve_my_data.py         solve one instance typed into the table at the top of the file
+run_all.py               the whole benchmark: checks, experiments, tables, figure
+                         -> results/, latex/, VALUES_FOR_PAPER.txt
+run_bench.py             the individual experiments (used by run_all.py)
+make_tables.py           results/*.jsonl -> latex/ (tables, figure)
+compare_models.py        the two Gurobi formulations on the benchmark instances
+                         -> COMPARE_MODELS.txt
+tests/validate_lp.py     independent LP check of the algorithms
+
+latex_src/               Section 5 and Appendices A and B of the paper
 ```
 
-## Installation (once)
+## Installation
+
+Python 3.9 or newer and an academic Gurobi licence.
 
 ```bash
-pip install numpy scipy matplotlib gurobipy
-grbgetkey <your-academic-key>          # activate the Gurobi licence
+pip install -r requirements.txt        # numpy, scipy, matplotlib, gurobipy
+grbgetkey <your-licence-key>
 ```
 
-## Run
+## Running
 
-In PyCharm: right-click **run_all.py** -> **Run** (or `python run_all.py`).
-Settings (time limit, number of instances) are at the top of `run_all.py`.
+* Examples of the paper: `python run_examples.py` (a few seconds).
+* Whole benchmark: `python run_all.py` (several hours). Settings are at the
+  top of `run_all.py` (time limit 30 s per Gurobi run, number of instances);
+  sizes are in `run_bench.py` (n = 100, 200, 500, 1000, 2000, 5000, 10000;
+  up to 2000 for catA2). Finished runs in `results/` are kept, so an
+  interrupted run continues where it stopped; delete `results/` to start
+  from scratch.
+* Tables and figure only, from the existing results: `python make_tables.py`.
 
-1. checks: the algorithms against LP and against Gurobi on small trees
-   (must end with `SELF-CHECK PASSED`, otherwise it stops);
-2. experiments: scaling of the algorithms, accuracy eps, ours vs Gurobi
-   for n = 17 ... 2049 (larger sizes are skipped once Gurobi times out on all
-   runs of a size);
-3. output: `VALUES_FOR_PAPER.txt` (the values for the ?? in
-   `computational_results_plain.tex`, in order, plus the table rows) and
-   `latex/iqcp_scaling.pdf` (the figure).
-
-Interrupted? Run it again: finished runs in `results/` are kept.
-Run everything on one machine with nothing else heavy running.
+The results in `results/` were obtained on an Intel Core i7-10610U
+(1.80 GHz, 16 GB, Windows 11) with Python 3.13.7 and Gurobi 12.0.3, using one
+thread.

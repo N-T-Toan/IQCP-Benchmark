@@ -1,0 +1,14 @@
+COMPARISON OF THE GUROBI FORMULATIONS (time limit 30 s)
+
+setting       n     | basic: solved  mean[s] median[s] | tight: solved  mean[s] median[s] | speed-up (median, both solved)
+reduction      500  |    8/ 8      2.15     1.19  |    8/ 8      1.93     0.98  |  1.30x
+reduction     1000  |    8/ 8      4.10     2.95  |    8/ 8      3.79     2.86  |  1.18x
+reduction     2000  |    7/ 8     17.14    18.47  |    8/ 8     14.35    14.63  |  1.21x
+reduction     5000  |    4/ 8     22.13    22.16  |    3/ 8     23.57    23.21  |  1.09x
+augmentation   500  |    8/ 8      0.54     0.42  |    8/ 8      0.64     0.56  |  0.94x
+augmentation  1000  |    8/ 8      1.29     1.11  |    8/ 8      2.42     1.92  |  0.61x
+augmentation  2000  |    8/ 8      3.86     3.28  |    6/ 8      5.24     2.93  |  1.10x
+augmentation  5000  |    7/ 8     12.63     9.16  |    4/ 8     13.35    10.60  |  0.81x
+
+DISAGREEMENTS WITH OUR ALGORITHMS: 1
+  augmentation n=5000 rrt seed=0 tight: gurobi=330.0093656545505 (optimal) ours=330.0
