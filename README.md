@@ -4,7 +4,7 @@ Code and data for the computational results of the paper on the inverse
 quickest 1-center problem (IQCP) on trees with simultaneous modification of
 lead times and capacities (reduction and augmentation settings). The
 algorithms of the paper are compared with Gurobi on an exact mixed-integer
-model of the full problem (Appendix A of the paper).
+model of the full problem stated in the paper.
 
 ## Files
 
@@ -12,8 +12,8 @@ model of the full problem (Appendix A of the paper).
 iqcp/instance.py         instances, random generators (rrt, cat, rrt-hc, cat-hc, catA2, star)
                          and the instance of Examples 1-4 (paper_example)
 iqcp/pwl.py              piecewise-linear functions and the tree covering dynamic program
-iqcp/algorithms.py       Algorithms 2-5 of the paper (alg1 ... alg4 in the code)
-iqcp/gurobi_model.py     the MIQCP of Appendix A ("basic", used in the paper) and the
+iqcp/algorithms.py       the four algorithms of the paper (alg1 ... alg4 in the code)
+iqcp/gurobi_model.py     the MIQCP of the paper ("basic", the default) and the
                          variant "tight" (constraint-wise big-M, conic form for augmentation)
 
 run_examples.py          Examples 1-4: algorithms and Gurobi against the hand computation
@@ -27,7 +27,7 @@ compare_models.py        the two Gurobi formulations on the benchmark instances
                          -> COMPARE_MODELS.txt
 tests/validate_lp.py     independent LP check of the algorithms
 
-latex_src/               Section 5 and Appendices A and B of the paper
+latex_src/               LaTeX drafts of Section 5 and of the model (final text: the paper)
 ```
 
 ## Installation
@@ -53,3 +53,6 @@ grbgetkey <your-licence-key>
 The results in `results/` were obtained on an Intel Core i7-10610U
 (1.80 GHz, 16 GB, Windows 11) with Python 3.13.7 and Gurobi 12.0.3, using one
 thread.
+The paper uses the "basic" Gurobi model (`GUROBI_FORMULATION = "basic"` in
+`run_bench.py`, the default); the "tight" variant is experimental and is not
+used in the paper (see `COMPARE_MODELS.txt`).

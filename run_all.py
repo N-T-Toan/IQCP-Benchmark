@@ -30,7 +30,7 @@ import time
 TIME_LIMIT = 30           # seconds per Gurobi run
 REPS_SOLVERS = 5          # instances per (family, size) in the solver comparison
 REPS_SCALING = 10         # instances per (family, size) in the scaling study
-SKIP_CHECKS = True       # set True only if the checks already passed on this machine
+SKIP_CHECKS = False      # set True only if the checks already passed on this machine
 # ======================================================================
 
 HERE = os.path.dirname(os.path.abspath(__file__))

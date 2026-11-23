@@ -45,8 +45,10 @@ def build_model(inst, setting: str, gp, GRB, name: str = "iqcp", formulation: st
         (rotated second-order cone) instead of ct*w = sigma.  The cost
         beta*(ct - c) increases with ct, so ct = sigma/w at every optimum and
         the optimal value is unchanged; the model is a convex MISOCP.
-    Both formulations have the same optimal value; on the benchmark instances
-    the "tight" one was not faster (see compare_models.py)."""
+    "tight" is experimental and is not used in the paper: it was not faster on
+    the benchmark instances, and on one of them (augmentation, rrt, n=5000,
+    seed 0) Gurobi returned 330.0094 versus the optimum 330.0 (see
+    COMPARE_MODELS.txt)."""
     assert formulation in FORMULATIONS, formulation
     tight = formulation == "tight"
     red = setting == "reduction"
