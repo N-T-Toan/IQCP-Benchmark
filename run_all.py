@@ -8,7 +8,7 @@ No command-line arguments are needed; change the settings below if you wish.
 What it does, in order:
   1. checks      : the algorithms against LP and against Gurobi on small
                    trees -- stops if anything disagrees;
-  2. experiments : scaling, eps and the comparison with Gurobi
+  2. experiments : scaling, eps, breakpoints K of D_1^- and the comparison with Gurobi
                    (results are saved in results/*.jsonl; an interrupted run
                    continues where it stopped when you start it again);
   3. outputs     : latex/ (tables, figure)  and  VALUES_FOR_PAPER.txt, which
@@ -31,6 +31,8 @@ TIME_LIMIT = 30           # seconds per Gurobi run
 REPS_SOLVERS = 5          # instances per (family, size) in the solver comparison
 REPS_SCALING = 10         # instances per (family, size) in the scaling study
 SKIP_CHECKS = False      # set True only if the checks already passed on this machine
+SKIP_AFTER_TIMEOUT = False  # False: run Gurobi on every instance (all runs reported);
+                            # True: skip larger sizes of a group once all its runs time out
 # ======================================================================
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -48,7 +50,7 @@ def banner(msg):
 def args_for(part, **kw):
     a = argparse.Namespace(part=part, reps=None, sizes=None, families=None, solvers=None,
                            max_n=None, time_limit=TIME_LIMIT, threads=1,
-                           skip_after_timeout=True, n=None)
+                           skip_after_timeout=SKIP_AFTER_TIMEOUT, n=None)
     for k, v in kw.items():
         setattr(a, k, v)
     return a
@@ -94,6 +96,9 @@ def run_experiments():
     run_bench.cmd_scaling(args_for("scaling", reps=REPS_SCALING))
     print("\n-- dependence on epsilon", flush=True)
     run_bench.cmd_eps(args_for("eps", reps=10))
+    print("\n-- breakpoints K of D_1^- (Remark rem:K)", flush=True)
+    import run_breakpoints
+    run_breakpoints.run(REPS_SCALING, None, None)
     print("\n-- ours vs Gurobi", flush=True)
     run_bench.cmd_solvers(args_for("solvers", reps=REPS_SOLVERS))
     print(f"\nexperiments finished in {(time.time() - t0) / 3600:.2f} h")
@@ -143,6 +148,17 @@ def write_values():
     out = ["VALUES FOR THE PAPER", ""]
     for i, (k, desc) in enumerate(FILL_ORDER, 1):
         out.append(f"{i:2d}. [{k}]  {desc}:  {clean(vals.get(k, '?? (not run)'))}")
+    out.append(f"    [RgrbInconsistent]  runs where Gurobi and ours disagree on feasibility (must be 0):  {clean(vals.get('RgrbInconsistent', '?? (not run)'))}")
+    out.append(f"    [RgrbUnpaired]  Gurobi runs without a record of ours (must be 0):  {clean(vals.get('RgrbUnpaired', '?? (not run)'))}")
+    out.append(f"    [RgrbMissing]  runs of ours without a Gurobi run, i.e. skipped (0 for a full run):  {clean(vals.get('RgrbMissing', '?? (not run)'))}")
+    out.append(f"    [RtlRuns]  Gurobi runs that really reached the time limit:  {clean(vals.get('RtlRuns', '?? (not run)'))}")
+    out.append(f"    [RKoverBcMax]  largest K - |B^c in [lo,hi]| (Remark rem:K):  {clean(vals.get('RKoverBcMax', '?? (not run)'))}")
+    import run_breakpoints
+    rs = run_breakpoints.load()
+    if rs:
+        worst = run_breakpoints.table(rs)
+        run_breakpoints.figures(rs, worst)
+        out += ["", open(run_breakpoints.REPORT, encoding="utf-8").read().rstrip()]
     out += ["", "ROWS OF TABLE tab:solvers"]
     out += table_rows(os.path.join(HERE, "latex", "table_solvers.tex"))
     out += ["", "ROWS OF TABLE tab:runtimes:"]

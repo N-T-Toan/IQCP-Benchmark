@@ -139,7 +139,39 @@ class _A2Data:
         return a, (b if side > 0 else -b)
 
 
-def alg2(inst: Instance) -> Dict:
+STOL = 1e-7      # relative tolerance for comparing slopes of D_1^-
+XTOL = 1e-9      # two targets closer than this are the same point
+
+
+def _slope_jump(sl: float, sr: float) -> bool:
+    return sr - sl > STOL * max(1.0, abs(sl), abs(sr))
+
+
+def _same_slope(s1: float, s2: float) -> bool:
+    return abs(s1 - s2) <= STOL * max(1.0, abs(s1), abs(s2))
+
+
+def _dedup(xs) -> List[float]:
+    out: List[float] = []
+    for x in sorted(xs):
+        if not out or x - out[-1] > XTOL:
+            out.append(x)
+    return out
+
+
+def alg2(inst: Instance, keep_points: bool = False) -> Dict:
+    """Algorithm alg:A2.  B^c = {A_t - gamma_t}; in the strict-inequality case
+    of the Eisner--Severance search the intersection m is recorded when the
+    slope of D_1^- jumps there.
+
+    stats: K        breakpoints of D_1^- in the open interval (lo, hi)
+           K_c      of these, points of B^c
+           K_cut    of these, points found by Eisner--Severance
+           Bc_in    points of B^c inside (lo, hi);  Bc_all  all points of B^c
+           n_B0     |B_0|,  n_B  |B|,  n_D1_evals  evaluations of D_1^-
+           certified  D_1^- verified affine between consecutive points of B
+                      (right slope at a == left slope at b): no breakpoint missed
+    """
     sig = inst.sigma
     A2 = _A2Data(inst)
     es, ell0 = A2.estar, A2.ell0
@@ -150,56 +182,76 @@ def alg2(inst: Instance) -> Dict:
     tau_f = max(fin) if fin else -INF
     lo = max(Q2, ell0 + sig / inst.c[es], tau_f)
     hi = min(ell0 + sig / cbar if cbar > 0 else INF, Q1, max(lo, tau_c))
-    stats = dict(n_D1_evals=0, K=0, n_B0=0, interval=(lo, hi))
+    Bc_all = _dedup(A2.A[t] - A2.C[t] for t in A2.L1 if A2.A[t] > -INF)
+    stats = dict(n_D1_evals=0, K=None, K_c=None, K_cut=None, Bc_in=0, Bc_all=len(Bc_all),
+                 n_B0=0, n_B=0, certified=None, interval=(lo, hi))
     if lo > hi + 1e-9 or any(A2.C[t] > A2.X[t] + 1e-9 for t in A2.L1):
         return dict(value=INF, tau=None, stats=stats)
-    if A2.D1(hi, -1)[0] == INF:
+    # feasibility at hi: evaluate from the right.  The left perturbation hi - eta
+    # can be infeasible when the interval is the single point tau_f = hi.
+    if A2.D1(hi, +1)[0] == INF:
         stats["n_D1_evals"] = A2.nD
         return dict(value=INF, tau=None, stats=stats)
-    Bc = [ell0 + sig / A2.mt[t] for t in A2.L1 if A2.mt[t] < INF]
-    B0 = sorted({lo, hi} | {b for b in Bc if lo < b < hi})
-    # Eisner--Severance on every subinterval
-    cut = set()
-    cache_val = {}
 
-    def val_and_slopes(t):
-        if t not in cache_val:
-            vr, sr = A2.D1(t, +1)
+    cache = {}
+
+    def vs(t):
+        """(value, left slope, right slope) of D_1^- at t."""
+        if t not in cache:
+            v, sr = A2.D1(t, +1)
             _, sl = A2.D1(t, -1)
-            cache_val[t] = (vr, sl, sr)
-        return cache_val[t]
+            cache[t] = (v, sl, sr)
+        return cache[t]
+
+    Bc_in = [b for b in Bc_all if lo + XTOL < b < hi - XTOL]
+    B0 = _dedup([lo, hi] + Bc_in)
+    cut: List[float] = []
 
     def es_rec(a, b, depth=0):
-        fa, _, sa = val_and_slopes(a)
-        fb, sb, _ = val_and_slopes(b)
-        if abs(sa - sb) <= 1e-9 or b - a <= 1e-9 or depth > 200:
-            return
+        fa, _, sa = vs(a)
+        fb, sb, _ = vs(b)
+        if _same_slope(sa, sb) or b - a <= XTOL or depth > 200:
+            return                                  # D_1^- affine on [a, b]
         m = (fb - fa + sa * a - sb * b) / (sa - sb)
-        if not (a + 1e-12 < m < b - 1e-12):
+        if not (a + XTOL < m < b - XTOL):
             return
-        fm, slm, srm = val_and_slopes(m)
+        fm, slm, srm = vs(m)
         if abs(fm - (fa + sa * (m - a))) <= 1e-7 * max(1.0, abs(fm)):
-            cut.add(m)
+            cut.append(m)                           # the only interior breakpoint
             return
+        if _slope_jump(slm, srm):                   # strict case: keep m if it is a breakpoint
+            cut.append(m)
         es_rec(a, m, depth + 1)
         es_rec(m, b, depth + 1)
 
-    if lo < hi - 1e-12:
+    if hi - lo > XTOL:
         for a, b in zip(B0[:-1], B0[1:]):
             es_rec(a, b)
     else:
-        val_and_slopes(lo)
-    B = sorted(set(B0) | cut)
+        vs(lo)
+    B = _dedup(B0 + cut)
+
     best = (INF, None)
     for tau in B:
-        D = val_and_slopes(tau)[0]
+        D = vs(tau)[0]
         if D == INF:
             continue
         G = D + inst.bm[es] * (inst.c[es] - sig / (tau - ell0))
         if G < best[0]:
             best = (G, tau)
-    stats.update(n_D1_evals=A2.nD, K=len(cut), n_B0=len(B0))
-    return dict(value=best[0], tau=best[1], stats=stats)
+
+    certified = all(_same_slope(vs(a)[2], vs(b)[1]) for a, b in zip(B[:-1], B[1:]))
+    bps = [t for t in B if lo + XTOL < t < hi - XTOL and _slope_jump(vs(t)[1], vs(t)[2])]
+    Bc_set = set(Bc_in)
+    K_c = sum(1 for t in bps if t in Bc_set)
+    stats.update(n_D1_evals=A2.nD, K=len(bps), K_c=K_c, K_cut=len(bps) - K_c,
+                 Bc_in=len(Bc_in), n_B0=len(B0), n_B=len(B), certified=certified)
+    res = dict(value=best[0], tau=best[1], stats=stats)
+    if keep_points:
+        res["points"] = [dict(tau=t, D=vs(t)[0], sl=vs(t)[1], sr=vs(t)[2],
+                              in_Bc=t in Bc_set, is_bp=t in bps) for t in B]
+        res["Bc_points"] = Bc_in
+    return res
 
 
 # ====================================================================== augmentation helpers
@@ -326,9 +378,16 @@ def _ternary(F, a, b, eps):
 
     ev(a)
     ev(b)
-    while b - a > eps:
+    # (2/3)^MAX_IT is far below the relative machine precision, so the cap is
+    # reached only when rounding stops the interval from shrinking.
+    MAX_IT = 2000
+    it = 0
+    while b - a > eps and it < MAX_IT:
+        it += 1
         m1 = a + (b - a) / 3.0
         m2 = b - (b - a) / 3.0
+        if not (a < m1 < m2 < b):            # no representable interior points left
+            break
         if ev(m1) <= ev(m2):
             b = m2
         else:

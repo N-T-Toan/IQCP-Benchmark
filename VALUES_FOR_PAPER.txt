@@ -3,51 +3,101 @@ VALUES FOR THE PAPER
  1. [RPython]  Python version:  3.13.7
  2. [RCpu]  CPU:  Intel64 Family 6 Model 142 Stepping 12, GenuineIntel
  3. [RRam]  memory in GB:  ?? (not run)
- 4. [RGurobi]  Gurobi version:  12.0.3
+ 4. [RGurobi]  Gurobi version:  14.0.0
  5. [RTimeLimit]  time limit [s]:  30
  6. [RRepsSolv]  instances per family and size (solvers):  5
  7. [RTimeLimit]  time limit in the caption of Table tab:solvers:  30
- 8. [RgrbOptimal]  runs Gurobi solved to optimality:  209
- 9. [RgrbMaxDev]  largest deviation ours vs Gurobi:  1.4x 10^{-7}
+ 8. [RgrbOptimal]  runs Gurobi solved to optimality:  229
+ 9. [RgrbMaxDev]  largest deviation ours vs Gurobi:  4.9x 10^{-7}
 10. [RgrbAtwoWins]  runs whose optimum is attained under Assumption 2:  138
 11. [RgrbAllSolvedRed]  Gurobi solved all runs up to n = (reduction):  1000
 12. [RgrbAllSolvedAug]  Gurobi solved all runs up to n = (augmentation):  2000
-13. [RspeedupRed]  median slow-down of Gurobi (reduction):  103
-14. [RspeedupAug]  median slow-down of Gurobi (augmentation):  2
-15. [RtlRuns]  runs stopped at the time limit:  71
-16. [RtlNoSol]  of these, runs without any feasible solution:  31
-17. [RtlMedRatio]  median ratio incumbent / optimum at the time limit:  11.5
+13. [RspeedupRed]  median slow-down of Gurobi (reduction):  96
+14. [RspeedupAug]  median slow-down of Gurobi (augmentation):  3
+15. [RtlRuns]  runs stopped at the time limit:  51
+16. [RtlNoSol]  of these, runs without any feasible solution:  23
+17. [RtlMedRatio]  median ratio incumbent / optimum at the time limit:  8.88
 18. [RReps]  instances per entry in Table tab:runtimes:  10
-19. [RexpMin]  smallest exponent p (without catA2):  1.01
+19. [RexpMin]  smallest exponent p (without catA2):  0.98
 20. [RexpMax]  largest exponent p (without catA2):  1.89
-21. [RexpAtwoCatAtwo]  exponent p for catA2:  2.29
-22. [RKmaxAll]  largest K (all instances):  13
+21. [RexpAtwoCatAtwo]  exponent p for catA2:  2.24
+22. [RKmaxAll]  largest K (all instances):  14
 23. [RKmax]  largest K on catA2:  2
 24. [RepsTimeRatio]  time ratio eps=1e-8 / eps=1e-2:  2.8
+    [RgrbInconsistent]  runs where Gurobi and ours disagree on feasibility (must be 0):  0
+    [RgrbUnpaired]  Gurobi runs without a record of ours (must be 0):  0
+    [RgrbMissing]  runs of ours without a Gurobi run, i.e. skipped (0 for a full run):  0
+    [RtlRuns]  Gurobi runs that really reached the time limit:  51
+    [RKoverBcMax]  largest K - |B^c in [lo,hi]| (Remark rem:K):  2
+
+Breakpoints of D_1^- (Remark rem:K)
+instances with a solution of A2 type : 224
+all certified (no breakpoint missed) : True
+independent LP check passed          : 144 / 144 checked, largest relative chord gap 4.7e-15
+largest K                            : 14  (rrt-hc, n=5000, seed=6)
+mean K                               : 0.95
+largest K - |B^c in I|               : 2
+largest K_cut (not in B^c)           : 13
+largest K / n                        : 0.0500
+share of B^c kinks that are breakpoints : 0.006
+
+family    n   inst  K mean  K max  |B^c in I| mean
+rrt        100    3    0.67     2       0.7
+rrt        200    3    1.67     5       3.3
+rrt        500    4    0.00     0       0.8
+rrt       1000    4    0.25     1       0.2
+rrt       2000    1    0.00     0       0.0
+rrt       5000    3    0.00     0       0.0
+rrt      10000    3    0.00     0       0.3
+cat        100    3    0.00     0       0.3
+cat        200    3    0.00     0       0.0
+cat        500    3    0.00     0       0.0
+cat       1000    2    0.00     0       0.0
+cat       2000    2    0.00     0       0.0
+cat      10000    1    0.00     0       0.0
+rrt-hc     100   10    1.80     5       2.5
+rrt-hc     200    9    2.89    10       3.1
+rrt-hc     500   10    1.00     6       3.2
+rrt-hc    1000   10    1.40     3       3.5
+rrt-hc    2000   10    1.50     6       5.4
+rrt-hc    5000   10    2.90    14       6.2
+rrt-hc   10000   10    3.90    10       9.5
+cat-hc     100   10    0.40     2       0.5
+cat-hc     200   10    0.40     1       0.5
+cat-hc     500   10    0.20     1       0.8
+cat-hc    1000   10    0.20     1       1.0
+cat-hc    2000   10    0.10     1       1.1
+cat-hc    5000   10    0.00     0       0.7
+cat-hc   10000   10    0.00     0       0.8
+catA2      100   10    1.10     2      11.8
+catA2      200   10    0.80     2      25.1
+catA2      500   10    0.70     2      61.4
+catA2     1000   10    0.90     2     123.1
+catA2     2000   10    0.50     2     248.5
 
 ROWS OF TABLE tab:solvers
-Reduction & 100 & 20 & 0.013 & 20/20 & 0.30 & 40 & $3.1\cdot 10^{-9}$ & -- & -- \\
- & 200 & 20 & 0.024 & 20/20 & 0.61 & 38 & $1.1\cdot 10^{-9}$ & -- & -- \\
- & 500 & 20 & 0.056 & 20/20 & 3.07 & 55 & $4.8\cdot 10^{-9}$ & -- & -- \\
- & 1000 & 20 & 0.12 & 20/20 & 9.67 & 103 & $6.5\cdot 10^{-9}$ & -- & -- \\
- & 2000 & 20 & 0.26 & 10/20 & 17.4 & 61 & $8.4\cdot 10^{-9}$ & 8/10 & 9.37 \\
- & 5000 & 20 & 0.58 & 3/20 & 19.7 & 34 & $2.1\cdot 10^{-10}$ & 11/17 & 34.3 \\
- & 10000 & 20 & 2.37 & 0/20 & -- & -- & -- & 8/20 & 541 \\
-Augmentation & 100 & 20 & 0.067 & 20/20 & 0.19 & 3 & $5.8\cdot 10^{-10}$ & -- & -- \\
- & 200 & 20 & 0.12 & 20/20 & 0.35 & 3 & $6.8\cdot 10^{-8}$ & -- & -- \\
- & 500 & 20 & 0.42 & 20/20 & 1.14 & 4 & $1.4\cdot 10^{-7}$ & -- & -- \\
- & 1000 & 20 & 1.20 & 20/20 & 2.91 & 3 & $5.8\cdot 10^{-8}$ & -- & -- \\
- & 2000 & 20 & 3.87 & 20/20 & 7.93 & 2 & $1.2\cdot 10^{-7}$ & -- & -- \\
- & 5000 & 20 & 13.9 & 16/20 & 18.1 & 1 & $6.6\cdot 10^{-8}$ & 2/4 & 1.03 \\
- & 10000 & 20 & 68.0 & 0/20 & -- & -- & -- & 11/20 & 1.00 \\
+Reduction & 100 & 20 & 0.0046 & 20/20 & 0.19 & 34 & $6.6\cdot 10^{-9}$ & -- & -- \\
+ & 200 & 20 & 0.011 & 20/20 & 0.27 & 43 & $6.8\cdot 10^{-8}$ & -- & -- \\
+ & 500 & 20 & 0.026 & 20/20 & 1.24 & 48 & $1.7\cdot 10^{-8}$ & -- & -- \\
+ & 1000 & 20 & 0.066 & 20/20 & 6.03 & 96 & $1.3\cdot 10^{-8}$ & -- & -- \\
+ & 2000 & 20 & 0.11 & 18/20 & 14.1 & 143 & $2.2\cdot 10^{-8}$ & 2/2 & 4.54 \\
+ & 5000 & 20 & 0.32 & 3/20 & 15.5 & 50 & $6.8\cdot 10^{-8}$ & 11/17 & 41.4 \\
+ & 10000 & 20 & 1.03 & 3/20 & 26.2 & 26 & $1.8\cdot 10^{-7}$ & 6/17 & 54.0 \\
+Augmentation & 100 & 20 & 0.028 & 20/20 & 0.093 & 4 & $5.5\cdot 10^{-10}$ & -- & -- \\
+ & 200 & 20 & 0.053 & 20/20 & 0.17 & 3 & $2.0\cdot 10^{-8}$ & -- & -- \\
+ & 500 & 20 & 0.18 & 20/20 & 0.50 & 3 & $1.9\cdot 10^{-9}$ & -- & -- \\
+ & 1000 & 20 & 0.59 & 20/20 & 1.52 & 2 & $6.9\cdot 10^{-9}$ & -- & -- \\
+ & 2000 & 20 & 1.63 & 20/20 & 3.73 & 3 & $3.3\cdot 10^{-8}$ & -- & -- \\
+ & 5000 & 20 & 7.34 & 18/20 & 12.2 & 2 & $2.5\cdot 10^{-7}$ & 1/2 & 1.01 \\
+ & 10000 & 20 & 39.5 & 7/20 & 23.6 & 2 & $4.9\cdot 10^{-7}$ & 8/13 & 1.05 \\
 
 ROWS OF TABLE tab:runtimes:
-Alg.~\ref{alg1} & \emph{rrt} & 0.64 & 1.48 & 4.03 & 7.36 & 14.8 & 44.7 & 75.7 & 1.01 \\
-Alg.~\ref{alg1} & \emph{cat} & 1.13 & 3.03 & 12.0 & 30.5 & 91.6 & 607 & 1\,647 & 1.69 \\
-Alg.~\ref{alg:A2} & \emph{rrt-hc} & 15.4 & 33.4 & 66.6 & 116 & 258 & 850 & 1\,741 & 1.12 \\
-Alg.~\ref{alg:A2} & \emph{cat-hc} & 10.0 & 26.0 & 59.3 & 133 & 257 & 837 & 2\,137 & 1.19 \\
-Alg.~\ref{alg:A2} & \emph{catA2} & 101 & 619 & 5\,841 & 27\,196 & 119\,760 &  &  & 2.29 \\
-Alg.~\ref{alg3} & \emph{rrt} & 10.6 & 25.9 & 101 & 381 & 864 & 5\,276 & 16\,490 & 1.69 \\
-Alg.~\ref{alg3} & \emph{cat} & 12.4 & 23.9 & 77.5 & 177 & 482 & 4\,160 & 11\,779 & 1.75 \\
-Alg.~\ref{alg4} & \emph{rrt-hc} & 40.5 & 86.3 & 305 & 952 & 3\,820 & 13\,850 & 50\,438 & 1.69 \\
-Alg.~\ref{alg4} & \emph{cat-hc} & 63.4 & 130 & 449 & 1\,291 & 4\,855 & 30\,835 & 119\,734 & 1.89 \\
+Alg.~\ref{alg1} & \emph{rrt} & 0.70 & 1.85 & 4.72 & 9.21 & 18.4 & 49.8 & 84.2 & 0.98 \\
+Alg.~\ref{alg1} & \emph{cat} & 1.40 & 4.00 & 14.7 & 34.3 & 81.6 & 286 & 888 & 1.36 \\
+Alg.~\ref{alg:A2} & \emph{rrt-hc} & 7.00 & 16.2 & 33.7 & 60.8 & 119 & 486 & 1\,223 & 1.22 \\
+Alg.~\ref{alg:A2} & \emph{cat-hc} & 3.91 & 9.03 & 22.9 & 57.0 & 109 & 318 & 897 & 1.19 \\
+Alg.~\ref{alg:A2} & \emph{catA2} & 27.7 & 158 & 1\,345 & 6\,275 & 27\,379 &  &  & 2.24 \\
+Alg.~\ref{alg3} & \emph{rrt} & 11.8 & 28.1 & 109 & 425 & 1\,011 & 5\,488 & 17\,906 & 1.68 \\
+Alg.~\ref{alg3} & \emph{cat} & 14.8 & 29.7 & 94.9 & 195 & 441 & 1\,909 & 6\,324 & 1.41 \\
+Alg.~\ref{alg4} & \emph{rrt-hc} & 19.3 & 38.3 & 141 & 434 & 1\,597 & 5\,992 & 22\,315 & 1.67 \\
+Alg.~\ref{alg4} & \emph{cat-hc} & 27.5 & 57.5 & 206 & 561 & 2\,185 & 13\,638 & 53\,930 & 1.89 \\

@@ -35,7 +35,10 @@ EXAMPLE 2  (reduction, Assumption 2, Algorithm 2)
   l_0                                          code = 84                           hand = 84                           OK
   lower end of the interval                    code = 99                           hand = 99                           OK
   upper end of the interval                    code = 114                          hand = 114                          OK
+  B^c = {A_t - gamma_t}                        code = {71, 104, 114}               hand = {71, 104, 114}               OK
   B^c (inside the interval)                    code = {104, 114}                   hand = {104, 114}                   OK
+  breakpoints of D_1^- (K = 2)                 code = {104, 109}                   hand = {104, 109}                   OK
+  B^cut                                        code = {109}                        hand = {109}                        OK
   G^-(tau) = D_1^-(tau) + beta(e*)(c(e*) - sigma/(tau - l_0)) on B = {99, 104, 109, 114}:
      tau =   99   D_1^- = 425          G^- = 1325
      tau =  104   D_1^- = 290          G^- = 1340

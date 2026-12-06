@@ -1,0 +1,44 @@
+Breakpoints of D_1^- (Remark rem:K)
+instances with a solution of A2 type : 224
+all certified (no breakpoint missed) : True
+independent LP check passed          : 144 / 144 checked, largest relative chord gap 4.7e-15
+largest K                            : 14  (rrt-hc, n=5000, seed=6)
+mean K                               : 0.95
+largest K - |B^c in I|               : 2
+largest K_cut (not in B^c)           : 13
+largest K / n                        : 0.0500
+share of B^c kinks that are breakpoints : 0.006
+
+family    n   inst  K mean  K max  |B^c in I| mean
+rrt        100    3    0.67     2       0.7
+rrt        200    3    1.67     5       3.3
+rrt        500    4    0.00     0       0.8
+rrt       1000    4    0.25     1       0.2
+rrt       2000    1    0.00     0       0.0
+rrt       5000    3    0.00     0       0.0
+rrt      10000    3    0.00     0       0.3
+cat        100    3    0.00     0       0.3
+cat        200    3    0.00     0       0.0
+cat        500    3    0.00     0       0.0
+cat       1000    2    0.00     0       0.0
+cat       2000    2    0.00     0       0.0
+cat      10000    1    0.00     0       0.0
+rrt-hc     100   10    1.80     5       2.5
+rrt-hc     200    9    2.89    10       3.1
+rrt-hc     500   10    1.00     6       3.2
+rrt-hc    1000   10    1.40     3       3.5
+rrt-hc    2000   10    1.50     6       5.4
+rrt-hc    5000   10    2.90    14       6.2
+rrt-hc   10000   10    3.90    10       9.5
+cat-hc     100   10    0.40     2       0.5
+cat-hc     200   10    0.40     1       0.5
+cat-hc     500   10    0.20     1       0.8
+cat-hc    1000   10    0.20     1       1.0
+cat-hc    2000   10    0.10     1       1.1
+cat-hc    5000   10    0.00     0       0.7
+cat-hc   10000   10    0.00     0       0.8
+catA2      100   10    1.10     2      11.8
+catA2      200   10    0.80     2      25.1
+catA2      500   10    0.70     2      61.4
+catA2     1000   10    0.90     2     123.1
+catA2     2000   10    0.50     2     248.5

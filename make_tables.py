@@ -179,15 +179,17 @@ def scaling_tables(macros):
         macros["RmaxNAtwo"] = f"{nA:,}".replace(",", "\\,")
         rs = by.get(("alg2", "catA2", nA), [])
         macros["RtimeAtwoMaxN"] = fmt(mean(r["time"] for r in rs)) if rs else MISSING
-        allA2 = [r for r in recs if r["family"] == "catA2"]
+        allA2 = [r for r in recs if r["family"] == "catA2" and r["stats"].get("K") is not None]
         macros["RKmax"] = str(max(r["stats"]["K"] for r in allA2)) if allA2 else MISSING
         macros["RKmean"] = fmt(mean(r["stats"]["K"] for r in allA2)) if allA2 else MISSING
         ratios = [r["stats"]["n_D1_evals"] / r["n"] for r in allA2 if r["n"] == nA]
         macros["RDevalsPerN"] = fmt(mean(ratios)) if ratios else MISSING
         ratiosB = [r["stats"]["n_B0"] / r["n"] for r in allA2 if r["n"] == nA]
         macros["RBzeroPerN"] = fmt(mean(ratiosB)) if ratiosB else MISSING
-    a2 = [r for r in recs if r["alg"] == "alg2"]
+    a2 = [r for r in recs if r["alg"] == "alg2" and r["stats"].get("K") is not None]
     macros["RKmaxAll"] = str(max(r["stats"]["K"] for r in a2)) if a2 else MISSING
+    macros["RKoverBcMax"] = (str(max(r["stats"]["K"] - r["stats"]["Bc_in"] for r in a2))
+                             if a2 else MISSING)
     hc = [r for r in recs if r["alg"] == "alg2" and r["family"] in ("rrt-hc", "cat-hc")]
     macros["RDevalsHcMax"] = str(max(r["stats"]["n_D1_evals"] for r in hc)) if hc else MISSING
     bp = [r["stats"]["n_breakpoints_C1"] for r in recs if r["alg"] == "alg1"]
@@ -215,7 +217,7 @@ def solvers_table(macros):
         last[(r["family"], r["n"], r["seed"], r["setting"], r["solver"])] = r
     recs = list(last.values())
     keys = ("RTimeLimit", "RRepsSolv", "RsolLargestN", "RgrbAtwoWins",
-            "RgrbRuns", "RgrbOptimal", "RgrbMaxDev", "RgrbInconsistent", "RgrbAllSolvedRed",
+            "RgrbRuns", "RgrbOptimal", "RgrbMaxDev", "RgrbInconsistent", "RgrbUnpaired", "RgrbMissing", "RgrbAllSolvedRed",
             "RgrbAllSolvedAug", "RspeedupRed", "RspeedupAug", "RgrbSolvedLargest", "RgrbRunsLargest",
             "RtlRuns", "RtlNoSol", "RtlBoundZero", "RtlMedRatio", "RtlMaxRatio")
     for k in keys:
@@ -234,8 +236,11 @@ def solvers_table(macros):
     macros["RsolLargestN"] = f"{sizes[-1]:,}".replace(",", "\\,")
     macros["RgrbAtwoWins"] = str(sum(1 for r in A_all if r.get("winner") == "A2" and r["obj"] is not None))
 
-    def opt_of(r):
-        a = opt.get((r["family"], r["n"], r["seed"], r["setting"]))
+    def alg_of(r):                        # record of our algorithms for the same run, or None
+        return opt.get((r["family"], r["n"], r["seed"], r["setting"]))
+
+    def opt_of(r):                        # our optimum; None if infeasible OR not run
+        a = alg_of(r)
         return None if a is None else a["obj"]
 
     def dev(r):                           # Delta on runs solved to optimality
@@ -254,7 +259,24 @@ def solvers_table(macros):
                            else f"{x:.1f}" if x >= 10 else f"{x:.2f}")
     if Gr:
         gs = [r for r in Gr if r["status"] in SOLVED]
-        bad = sum(1 for r in gs if (r["status"] == "infeasible") != (opt_of(r) is None))
+        # compare only runs for which our algorithms have a record; a missing
+        # record must not count as "both infeasible"
+        unpaired = [r for r in Gr if alg_of(r) is None]
+        bad = sum(1 for r in gs if alg_of(r) is not None
+                  and (r["status"] == "infeasible") != (alg_of(r)["obj"] is None))
+        macros["RgrbUnpaired"] = str(len(unpaired))
+        # runs of ours without a Gurobi record: skipped after time-outs or not run;
+        # counted separately from runs that really reached the time limit
+        gkeys = {(r["family"], r["n"], r["seed"], r["setting"]) for r in Gr}
+        missing = [a for k, a in opt.items() if k not in gkeys]
+        macros["RgrbMissing"] = str(len(missing))
+        if missing:
+            print(f"NOTE: {len(missing)} runs of ours have no Gurobi run (skipped or not run); "
+                  f"they are not counted as time-outs.")
+        if unpaired:
+            print(f"WARNING: {len(unpaired)} Gurobi runs have no record of our algorithms "
+                  f"(e.g. {unpaired[0]['family']} n={unpaired[0]['n']} seed={unpaired[0]['seed']} "
+                  f"{unpaired[0]['setting']}); they are left out of the consistency check.")
         dv = [dev(r) for r in gs if dev(r) is not None]
         tl = [r for r in Gr if r["status"] == "time_limit"]
         ir = [inc_ratio(r) for r in tl if inc_ratio(r) is not None]

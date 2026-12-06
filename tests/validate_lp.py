@@ -27,6 +27,14 @@ def cover_lp(inst, leaves, req, edges, alpha, xbar):
     return r.fun if r.status == 0 else INF
 
 
+def differ(a, b, tol):
+    """True if a and b disagree: one finite and the other infinite (a
+    feasibility disagreement), or both finite and relatively apart by > tol."""
+    if a == INF or b == INF:
+        return (a == INF) != (b == INF)
+    return abs(a - b) > tol * max(1.0, abs(a), abs(b))
+
+
 def check_instance(inst, grid=400, tol=1e-6):
     sig = inst.sigma
     T1e = [e for e in range(1, inst.n) if inst.in_T1(e)]
@@ -37,7 +45,7 @@ def check_instance(inst, grid=400, tol=1e-6):
     for tau in np.linspace(inst.Q1 - 60, inst.Q1, 25):
         dp = psi.value((tau, 0.0))[0]
         lp = cover_lp(inst, inst.L1, {t: max(0, inst.Q[t] - tau) for t in inst.L1}, T1e, inst.am, inst.xm)
-        if not (dp == lp == INF) and abs(dp - lp) > tol * max(1, abs(lp)):
+        if differ(dp, lp, tol):
             errs.append(("C1", tau, dp, lp))
     # ---------------- Algorithm 1 vs dense grid
     r1 = alg1(inst)
@@ -57,7 +65,7 @@ def check_instance(inst, grid=400, tol=1e-6):
             ct = sig / (tau - L2)
             if ct >= inst.c[e] - inst.ym[e] - 1e-12:
                 best = min(best, C1[tau] + inst.bm[e] * max(0.0, inst.c[e] - ct))
-    if abs(best - r1["value"]) > 1e-6 * max(1, abs(best)) and not (best == r1["value"] == INF):
+    if differ(best, r1["value"], 1e-6):
         errs.append(("alg1 vs grid", best, r1["value"]))
     # ---------------- D1^- : DP vs LP and slopes vs finite differences
     A2 = _A2Data(inst)
@@ -66,7 +74,7 @@ def check_instance(inst, grid=400, tol=1e-6):
         lp = cover_lp(inst, inst.L1, req, T1e, inst.am, inst.xm)
         v, sr = A2.D1(tau, +1)
         _, sl = A2.D1(tau, -1)
-        if not (v == lp == INF) and abs(v - lp) > tol * max(1, abs(lp)):
+        if differ(v, lp, tol):
             errs.append(("D1", tau, v, lp))
         if v < INF:
             h = 1e-5
@@ -83,6 +91,11 @@ def check_instance(inst, grid=400, tol=1e-6):
     g2 = np.linspace(inst.Q2, inst.Q1, grid)
     if r2["tau"] is not None:
         g2 = np.append(g2, r2["tau"])
+    # the admissible interval may be a single point; add its ends and the kinks
+    lo2, hi2 = r2["stats"]["interval"]
+    extra = [x for x in (lo2, hi2) if math.isfinite(x)]
+    extra += [A2.A[t] - A2.C[t] for t in inst.L1 if A2.A[t] > -INF]
+    g2 = np.append(g2, [x for x in extra if inst.Q2 - 1e-9 <= x <= inst.Q1 + 1e-9])
     for tau in g2:
         if tau <= A2.ell0:
             continue
@@ -93,10 +106,26 @@ def check_instance(inst, grid=400, tol=1e-6):
         D = cover_lp(inst, inst.L1, req, T1e, inst.am, inst.xm)
         if D < INF:
             best = min(best, D + inst.bm[es] * (inst.c[es] - chat))
-    if abs(best - r2["value"]) > 1e-6 * max(1, abs(best)) and not (best == r2["value"] == INF):
+    if differ(best, r2["value"], 1e-6):
         errs.append(("alg2 vs grid", best, r2["value"]))
-    if r2["value"] < INF and best == INF:
-        pass  # grid may miss a single-point interval; value checked by Gurobi selfcheck
+    # ---------------- breakpoints of D1^-: independent LP check of every piece
+    # A convex function that meets its chord at one interior point is affine on
+    # the whole segment.  So if the LP value of D1^- at the midpoint of two
+    # consecutive candidates equals the chord through the DP values, no
+    # breakpoint lies between them.  A missed breakpoint with slope jump d at
+    # distance h from the nearer end moves the midpoint by about d*h/2, so the
+    # tight tolerance 1e-9 (true pieces agree to ~1e-15) resolves tiny kinks.
+    chord_tol = 1e-9
+    rp = alg2(inst, keep_points=True)
+    for p, q in zip(rp.get("points", [])[:-1], rp.get("points", [])[1:]):
+        if p["D"] == INF or q["D"] == INF:
+            continue
+        mid = 0.5 * (p["tau"] + q["tau"])
+        lp = cover_lp(inst, inst.L1, {t: max(A2.C[t], A2.A[t] - mid) for t in inst.L1},
+                      T1e, inst.am, inst.xm)
+        chord = 0.5 * (p["D"] + q["D"])
+        if lp == INF or abs(lp - chord) > chord_tol * max(1, abs(chord)):
+            errs.append(("D1 not affine between breakpoint candidates", p["tau"], q["tau"], lp, chord))
     # ---------------- Algorithms 3 and 4 vs LP over all T_2 lead times on a grid
     r3, r4 = alg3(inst, 1e-7), alg4(inst, 1e-7)
     cplus = [inst.c[v] + inst.yp[v] for v in range(inst.n)]
@@ -148,13 +177,25 @@ def check_instance(inst, grid=400, tol=1e-6):
             # A2 (Keshtkar (ii) with t** = v):  l~(P_v) >= tau - sigma/c~(e*)
             best4 = min(best4, c1 + t2_lp(tau, v, tau - sig / cte))
     tol_aug = 1e-3
-    if abs(best3 - r3["value"]) > tol_aug * max(1, abs(best3)) and not (best3 == r3["value"] == INF):
+    if differ(best3, r3["value"], tol_aug):
         errs.append(("alg3 vs grid", best3, r3["value"]))
-    if abs(best4 - r4["value"]) > tol_aug * max(1, abs(best4)) and not (best4 == r4["value"] == INF):
+    if differ(best4, r4["value"], tol_aug):
         errs.append(("alg4 vs grid", best4, r4["value"]))
     # grid values must not be far below algorithm values (they are upper bounds of optimum)
     return errs, dict(a1=r1["value"], a2=r2["value"], a3=r3["value"], a4=r4["value"],
                       g3=best3, g4=best4)
+
+
+def regression_instances():
+    """Hand-made trees for bugs found earlier (kept as permanent tests)."""
+    from iqcp.instance import Instance
+    # 1. admissible interval of Algorithm 2 is the single point tau_f = 30;
+    #    D_1^- is finite at 30 but infinite just left of it.  Optimum 13.
+    one = Instance(n=4, parent=[0, 0, 1, 0], sigma=60.0, l=[0, 10, 10, 10], c=[0, 6, 3, 60],
+                   xm=[0, 5, 5, 5], ym=[0, 4, 1, 30], am=[0, 1, 1, 1], bm=[0, 1, 1, 1],
+                   xp=[0, 1, 1, 1], yp=[0, 1, 1, 1], ap=[0, 1, 1, 1], bp=[0, 1, 1, 1],
+                   name="regression-A2-single-point").prepare()
+    return [(one, {"a2": 13.0})]
 
 
 if __name__ == "__main__":
@@ -169,6 +210,15 @@ if __name__ == "__main__":
         errs, vals = check_instance(inst)
         for k in finite:
             finite[k] += vals[k] < INF
+        if errs:
+            nbad += 1
+            print(inst.name, errs[:3])
+    for inst, expect in regression_instances():
+        N += 1
+        errs, vals = check_instance(inst, grid=50)
+        for k, v in expect.items():
+            if differ(vals[k], v, 1e-9):
+                errs.append((f"{k} expected", v, vals[k]))
         if errs:
             nbad += 1
             print(inst.name, errs[:3])

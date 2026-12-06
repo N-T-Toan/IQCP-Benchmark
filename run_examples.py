@@ -120,8 +120,12 @@ def example2(inst):
     lo, hi = r["stats"]["interval"]
     cmp("lower end of the interval", lo, 99)
     cmp("upper end of the interval", hi, 114)
-    Bc = [A2.ell0 + inst.sigma / A2.mt[t] for t in A2.L1 if A2.mt[t] < INF]
+    Bc = {A2.A[t] - A2.C[t] for t in A2.L1 if A2.A[t] > -INF}
+    cmp("B^c = {A_t - gamma_t}", Bc, {71, 104, 114})
     cmp("B^c (inside the interval)", {b for b in Bc if lo - 1e-9 <= b <= hi + 1e-9}, {104, 114})
+    rp = alg2(inst, keep_points=True)
+    cmp("breakpoints of D_1^- (K = 2)", {q["tau"] for q in rp["points"] if q["is_bp"]}, {104, 109})
+    cmp("B^cut", {q["tau"] for q in rp["points"] if q["is_bp"] and not q["in_Bc"]}, {109})
     say("  G^-(tau) = D_1^-(tau) + beta(e*)(c(e*) - sigma/(tau - l_0)) on B = {99, 104, 109, 114}:")
     es = A2.estar
     for tau in (99, 104, 109, 114):
