@@ -5,10 +5,9 @@ The relation w = sigma / c~ is imposed by the bilinear equality c~ * w = sigma
 "tight" formulation uses the convex cone c~ * w >= sigma instead (see
 build_model).  Gurobi's optimum is the exact IQCP optimum in all cases.
 
-The model does NOT use any structural result of the manuscript: lead times may
-be modified on every edge, capacities on every edge allowed by the setting
-(reduction: all edges; augmentation: edges of T_1 only, restriction
-(eq:noT2cap)), and any branch of v* may become the primary subtree.  The
+The model uses the supplied edge bounds. Augmentation can be restricted
+(yp=0 on T_2) or unrestricted (the full input yp). In both cases any
+branch of v* may become the primary subtree. The
 optimality of v* is imposed through Theorem 1 (Assumption 1 OR Assumption 2).
 
 Variables (per edge e = (parent(v), v), indexed by v):
@@ -167,7 +166,7 @@ def solve_gurobi(inst, setting: str, time_limit: float = 3600.0, threads: int = 
     env.setParam("OutputFlag", 1 if verbose else 0)
     env.start()
     with env:
-        m, _ = build_model(inst, setting, _EnvGp(gp, env), GRB, formulation=formulation)
+        m, variables = build_model(inst, setting, _EnvGp(gp, env), GRB, formulation=formulation)
         m.Params.TimeLimit = time_limit
         m.Params.Threads = threads
         m.Params.MIPGap = mip_gap
@@ -181,13 +180,28 @@ def solve_gurobi(inst, setting: str, time_limit: float = 3600.0, threads: int = 
         st = m.Status
         res = dict(
             status={GRB.OPTIMAL: "optimal", GRB.TIME_LIMIT: "time_limit",
-                    GRB.INFEASIBLE: "infeasible", GRB.INF_OR_UNBD: "infeasible"}.get(st, str(st)),
+                    GRB.INFEASIBLE: "infeasible",
+                    # Every variable is bounded, so the model cannot be unbounded:
+                    # INF_OR_UNBD means infeasible (legacy mapping, kept for run_bench/make_tables).
+                    GRB.INF_OR_UNBD: "infeasible"}.get(st, str(st)),
             obj=m.ObjVal if m.SolCount > 0 else float("inf"),
             bound=m.ObjBound if st in (GRB.OPTIMAL, GRB.TIME_LIMIT) else float("nan"),
             gap=m.MIPGap if m.SolCount > 0 else float("inf"),
             time=m.Runtime, build_time=build, nodes=m.NodeCount,
             nvars=m.NumVars, ncons=m.NumConstrs + m.NumQConstrs, nbin=m.NumBinVars,
             formulation=formulation)
+        if setting == "augmentation":
+            outside = [v for v in range(1, inst.n) if not inst.in_T1(v)
+                       and variables["ct"][v] is not None]
+            res["t2_free"] = len(outside)
+            res["max_t2_increase"] = (max([0.0] + [
+                variables["ct"][v].X - inst.c[v] for v in outside
+            ]) if m.SolCount else None)
+            # Cost spent on capacity increases in T_2. By Lemma noT2cap it can be
+            # removed without loss, so it is at most obj - bound at any incumbent.
+            res["t2_cost"] = (sum(
+                inst.bp[v] * max(0.0, variables["ct"][v].X - inst.c[v]) for v in outside
+            ) if m.SolCount else None)
         m.dispose()
     return res
 

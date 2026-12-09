@@ -7,7 +7,7 @@ Conventions
   in arrays indexed by that child vertex v (index 0 is unused).
 * Reduction data:    xm = x-bar^-, ym = y-bar^-, am = alpha^-, bm = beta^-
 * Augmentation data: xp = x-bar^+, yp = y-bar^+, ap = alpha^+, bp = beta^+
-  (yp is forced to 0 on T_2, restriction (eq:noT2cap) of the paper).
+  Default: restricted for legacy reports. Pass restrict_t2=False on fresh data for full bounds.
 """
 from __future__ import annotations
 
@@ -45,9 +45,9 @@ class Instance:
     Q: List[float] = field(default_factory=list)         # quickest distance from v*
     primary: int = -1                                   # child of root starting T_1
 
-    def prepare(self) -> "Instance":
+    def prepare(self, *, restrict_t2: bool = True) -> "Instance":
         n = self.n
-        # own copies, so that setting ybar+ = 0 on T2 below never changes
+        # Own copies, so that restricting the bounds never changes
         # a list that the caller also passed for another parameter
         for k in ("l", "c", "xm", "ym", "am", "bm", "xp", "yp", "ap", "bp"):
             setattr(self, k, list(getattr(self, k)))
@@ -72,10 +72,12 @@ class Instance:
             self.Q[v] = self.lpath[v] + self.sigma / self.bott[v]
         tstar = max(self.leaves, key=lambda t: self.Q[t])
         self.primary = self.branch[tstar]
-        # restriction (eq:noT2cap): no capacity augmentation in T_2
-        for v in range(1, n):
-            if self.branch[v] != self.primary:
-                self.yp[v] = 0.0
+        # Zero ybar+ on T_2 only if restrict_t2. This cannot be undone: a restricted
+        # instance never becomes a full one again, so build full instances from fresh data.
+        if restrict_t2:
+            for v in range(1, n):
+                if self.branch[v] != self.primary:
+                    self.yp[v] = 0.0
         return self
 
     # ------------------------------------------------------------------ helpers
@@ -195,21 +197,24 @@ def parent_star_of_paths(n: int, plen: int = 4) -> List[int]:
     return par
 
 
-def _make(par, rng, name, boost_T2=False):
+def _make(par, rng, name, boost_T2=False, *, restrict_t2=True):
     d = _random_data(par, rng)
-    inst = Instance(name=name, **d).prepare()
+    inst = Instance(name=name, **d).prepare(restrict_t2=restrict_t2)
     if boost_T2:
         # capacities of T_2 raised to a common value above every capacity of T_1
         top = max(inst.c[v] for v in range(1, inst.n) if inst.in_T1(v)) + 1.0
         for v in range(1, inst.n):
             if not inst.in_T1(v):
+                if not restrict_t2:
+                    # Keep the same U(1,4) draw with the new capacity. No extra RNG calls.
+                    inst.yp[v] = top * (inst.yp[v] / inst.c[v])
                 inst.c[v] = top
                 inst.ym[v] = top * rng.uniform(0.3, 0.9)
-        inst.prepare()
+        inst.prepare(restrict_t2=restrict_t2)
     return inst
 
 
-def generate(family: str, n: int, seed: int, max_tries: int = 1000) -> Instance:
+def generate(family: str, n: int, seed: int, max_tries: int = 1000, *, restrict_t2: bool = True) -> Instance:
     """Generate an instance with Q_1 > Q_2 strictly and v* not yet a center.
 
     family in {"rrt", "cat", "rrt-hc", "cat-hc", "catA2", "star"}; the suffix
@@ -224,16 +229,17 @@ def generate(family: str, n: int, seed: int, max_tries: int = 1000) -> Instance:
         elif family == "star":
             par = parent_star_of_paths(n)
         elif family == "catA2":
-            return _make_catA2(n, rng)
+            return _make_catA2(n, rng, restrict_t2=restrict_t2)
         else:
             raise ValueError(family)
-        inst = _make(par, rng, f"{family}-{n}-{seed}", boost_T2=family.endswith("-hc"))
+        inst = _make(par, rng, f"{family}-{n}-{seed}", boost_T2=family.endswith("-hc"),
+                       restrict_t2=restrict_t2)
         if inst.Q1 > inst.Q2 + 1e-9 and not inst.is_center_already():
             return inst
     raise RuntimeError(f"could not generate a valid {family} instance of size {n}")
 
 
-def _make_catA2(n: int, rng: random.Random) -> Instance:
+def _make_catA2(n: int, rng: random.Random, *, restrict_t2=True) -> Instance:
     """Worst case of Algorithm 2: T_1 is a caterpillar whose spine capacities
     decrease strictly from c(e*) down to 2 (so the path bottlenecks take
     Theta(n) distinct values), pendant capacities are large, T_2 has large
@@ -242,7 +248,9 @@ def _make_catA2(n: int, rng: random.Random) -> Instance:
         par = parent_cat(n)
         d = _random_data(par, rng)
         inst = Instance(name=f"catA2-{n}", **d)
-        inst.prepare()
+        # The primary branch is fixed only after the data below are changed, so
+        # restrict the bounds in the final prepare() only. No extra RNG calls.
+        inst.prepare(restrict_t2=False)
         m = (n - 1) // 4
         # first spine = vertices 1,3,5,... (pendants 2,4,6,...) -> make it T_1
         spine1 = [1 + 2 * k for k in range(m)]
@@ -268,14 +276,14 @@ def _make_catA2(n: int, rng: random.Random) -> Instance:
             if v not in spine1 and v not in pend1:
                 inst.l[v] = float(rng.randint(5, 25))
                 inst.xm[v] = inst.l[v] * rng.uniform(0.5, 1.0)
-        inst.prepare()
+        inst.prepare(restrict_t2=restrict_t2)
         if inst.primary == 1 and inst.Q1 > inst.Q2 + 1e-9 and not inst.is_center_already():
             return inst
     raise RuntimeError("catA2 generation failed")
 
 
 # ====================================================================== the paper's example
-def paper_example(setting: str = "reduction") -> Instance:
+def paper_example(setting: str = "reduction", *, restrict_t2: bool = True) -> Instance:
     """Instance of Figure 1 / Table 2 of the manuscript (sigma = 60).
 
     Edges e1..e14; leaves v1..v7 with
@@ -299,7 +307,7 @@ def paper_example(setting: str = "reduction") -> Instance:
     inst = Instance(n=15, parent=parent, sigma=60.0, l=z(l), c=z(c), xm=z(xb), ym=z(yb),
                     am=z(al), bm=z(be), xp=z(xb), yp=z(yb), ap=z(ap), bp=z(be),
                     name=f"paper-{setting}")
-    return inst.prepare()
+    return inst.prepare(restrict_t2=restrict_t2)
 
 
 LEAF_NAMES = {3: "v1", 4: "v2", 6: "v3", 9: "v4", 10: "v5", 13: "v6", 14: "v7"}

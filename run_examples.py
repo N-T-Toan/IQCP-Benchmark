@@ -4,7 +4,7 @@ Examples 1-4 of the paper, solved by the Python implementation of the
 algorithms and by Gurobi, side by side with the hand computation.
 
 PyCharm: right-click run_examples.py -> Run.   No benchmark is run.
-The report is printed and saved to EXAMPLES_REPORT.txt.
+The report is printed and saved to EXAMPLES_T2_REPORT.txt.
 """
 import io
 import math
@@ -95,7 +95,7 @@ def example1(inst):
         for tau in cands:
             c2 = 0.0 if tau <= Q2 + 1e-12 else inst.bm[e] * (inst.c[e] - sig / (tau - L2[e]))
             rows.append((e, tau, C1(tau), c2, C1(tau) + c2))
-    cmp("E^>(T2)", [E(e) for e in Egt] and Egt, {9, 10, 12, 13})
+    cmp("E^>(T2)", Egt, {9, 10, 12, 13})
     hand_B = {9: {99, 107}, 10: {99, 101}, 12: {99, 109, 110, 123}, 13: {99, 109, 110, 123}}
     for e in Egt:
         cmp(f"B({E(e)})", [r[1] for r in rows if r[0] == e], hand_B.get(e, set()))
@@ -146,7 +146,7 @@ def example3(inst):
     hand_L1 = {1: 93, 2: 93, 3: 90, 4: 93, 5: 51, 6: 51}
     for e in T1e:
         cmp(f"L_1({E(e)})", L1[e], hand_L1[e])
-    cmp("B^c", {L1[e] + inst.sigma / inst.c[e] for e in T1e}, {57, 71, 99, 100, 113, 123})
+    cmp("B^kink (kinks of C_1^+)", {L1[e] + inst.sigma / inst.c[e] for e in T1e}, {57, 71, 99, 100, 113, 123})
     xplus = [inst.l[v] + inst.xp[v] for v in range(inst.n)]
     Q2x = max(inst.quickest(xplus, inst.c, t) for t in inst.L2)
     cmp("Q1(l, c + ybar+)", Q1cy, 113)
@@ -186,14 +186,35 @@ def example4(inst):
         t = [k for k, v in LEAF_NAMES.items() if v == name][0]
         cmp(f"c(P_v*{name})  (< c(e*) = 10)", inst.bott[t], hand)
     r = alg4(inst)
-    cmp("Algorithm 4", r["value"], INF)
+    cmp("Algorithm 4 (restricted, original branch)", r["value"], INF)
+    say("  Same instance, alternate primary branch e7 (Example 4):")
+    ell, cap = list(inst.l), list(inst.c)
+    cap[4] += 1
+    cost = inst.bp[4]
+    assert inst.yp[4] >= 1
+    for v, dx in ((7, 17), (8, 9), (9, 10)):
+        assert dx <= inst.xp[v]
+        ell[v] += dx
+        cost += dx * inst.ap[v]
+    q = quickest_all(inst, ell, cap)
+    for k, val in enumerate((110, 113, 71, 113, 87, 99, 74.5), 1):
+        cmp(f"modified Q(v{k})", q[f"v{k}"], val)
+    cmp("cost of this candidate", cost, 795)
+    rhs = sum(ell[v] for v in inst.path(4)) + inst.sigma / cap[7]
+    mx = max(q.values())
+    eq = lambda a, b: abs(a - b) <= 1e-9 * max(1.0, abs(b))
+    cmp("A1: v2 and v4 attain maximum", int(eq(q["v2"], mx) and eq(q["v4"], mx)), 1)
+    cmp("A2: branch e7, witness v2", int(inst.branch[9] == 7 and inst.branch[4] != 7
+        and eq(q["v4"], mx) and q["v4"] <= rhs + 1e-9), 1)
     return r
 
 
 # ============================================================= Gurobi
-def gurobi_part(inst):
+def gurobi_part(inst, inst_full):
+    """inst: augmentation bounds restricted to T1 (as in the paper's runs);
+    inst_full: the same data with the bounds ybar+ of Table 2 on T2 as well."""
     say("=" * 100)
-    say("GUROBI on the exact MIQCP model of the full IQCP")
+    say("GUROBI basic MIQCP")
     say("=" * 100)
     try:
         import gurobipy as gp
@@ -207,17 +228,27 @@ def gurobi_part(inst):
         "Ex1": dict(x={4: 13.0}, y={12: 22 / 13}),
         "Ex2": dict(x={1: 10.0, 3: 1.0, 4: 14.0}, y={1: 6.0}),
         "Ex3": dict(x={13: 16.0, 12: 5 * S30 - 22}, y={4: 0.4 * S30 - 2}),
+        "Ex3-full": dict(x={13: 16.0, 12: 5 * S30 - 22}, y={4: 0.4 * S30 - 2}),
+        "Ex4-full": dict(x={11: 13.0, 14: 27.0}, y={4: 1.0, 14: 2.0}),
     }
     cases = [
-        ("Ex1", "reduction", False, 5430 / 13, "full model; optimum = Example 1 (5430/13)"),
-        ("Ex2", "reduction", True, 1325.0, "Assumption 2 w.r.t. T1 forced = Example 2"),
-        ("Ex3", "augmentation", False, 80 * S30 - 296, "full model; optimum = Example 3"),
-        ("Ex4", "augmentation", True, INF, "Assumption 2 w.r.t. T1 forced = Example 4"),
+        ("Ex1", inst, "reduction", False, 5430 / 13,
+         "both assumptions; optimum = Example 1 (5430/13)"),
+        ("Ex2", inst, "reduction", True, 1325.0,
+         "Assumption 2 w.r.t. T1 forced = Example 2"),
+        ("Ex3", inst, "augmentation", False, 80 * S30 - 296,
+         "restricted bounds, both assumptions; optimum = Example 3"),
+        ("Ex4", inst, "augmentation", True, INF,
+         "restricted bounds, Assumption 2 w.r.t. T1 forced = Example 4"),
+        ("Ex3-full", inst_full, "augmentation", False, 80 * S30 - 296,
+         "full bounds on T2, both assumptions; same optimum (Lemma noT2cap)"),
+        ("Ex4-full", inst_full, "augmentation", True, 1066.0,
+         "full bounds on T2, Assumption 2 w.r.t. T1 forced; feasible (Remark T2cap)"),
     ]
     env = gp.Env(empty=True)
     env.setParam("OutputFlag", 0)
     env.start()
-    for key, setting, forceA2, hand, label in cases:
+    for key, inst, setting, forceA2, hand, label in cases:
         say(f"-- {key}: {setting}, {label}")
         try:
             m, V = build_model(inst, setting, _EnvGp(gp, env), GRB)
@@ -228,6 +259,7 @@ def gurobi_part(inst):
             m.Params.FeasibilityTol = 1e-9
             m.Params.TimeLimit = 600
             m.optimize()
+            # every variable is bounded, so INF_OR_UNBD means infeasible
             if m.Status in (GRB.INFEASIBLE, GRB.INF_OR_UNBD):
                 cmp("Gurobi optimum", INF, hand)
                 m.dispose()
@@ -244,6 +276,9 @@ def gurobi_part(inst):
             xs = {E(v): round(val, 6) for v, val in x.items() if val > 1e-6}
             ys = {E(v): round(val, 6) for v, val in y.items() if val > 1e-6}
             say(f"     Gurobi:  x = {xs}   y = {ys}")
+            if key == "Ex3-full":
+                t2 = max([0.0] + [y[v] for v in range(1, inst.n) if not inst.in_T1(v)])
+                cmp("largest capacity increase in T2", t2, 0.0, tol=1e-6)
             if key in hand_sol:
                 hx = {E(v): round(val, 6) for v, val in hand_sol[key]["x"].items()}
                 hy = {E(v): round(val, 6) for v, val in hand_sol[key]["y"].items()}
@@ -274,14 +309,18 @@ def main():
     example2(inst)
     example3(inst)
     example4(inst)
-    gurobi_part(inst)
+    if "--no-gurobi" not in sys.argv:
+        gurobi_part(inst, paper_example("augmentation", restrict_t2=False))
+    else:
+        say("Gurobi skipped by --no-gurobi.")
     say("=" * 100)
     say("ALL VALUES AGREE WITH THE HAND COMPUTATION" if NBAD == 0
         else f"{NBAD} DIFFERENCE(S) - see the lines marked <-- DIFFERENT")
-    with open(os.path.join(HERE, "EXAMPLES_REPORT.txt"), "w", encoding="utf-8") as f:
+    with open(os.path.join(HERE, "EXAMPLES_T2_REPORT.txt"), "w", encoding="utf-8") as f:
         f.write(OUT.getvalue())
-    print(f"\nSaved to {os.path.join(HERE, 'EXAMPLES_REPORT.txt')}")
+    print(f"\nSaved to {os.path.join(HERE, 'EXAMPLES_T2_REPORT.txt')}")
 
 
 if __name__ == "__main__":
     main()
+    sys.exit(int(NBAD != 0))
