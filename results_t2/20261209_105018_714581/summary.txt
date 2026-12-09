@@ -1,0 +1,13 @@
+Augmentation | basic MIQCP | one thread
+Only pairs with two optimal statuses enter the time means (seconds).
+n   total  paired_opt  proposed  restricted  unrestricted  max_solver_diff  max_alg_diff
+100  20  20  0.0299426  0.0978  0.2086  1.18962e-09  1.55544e-09
+200  20  19  0.0840783  0.277105  0.443421  4.22806e-08  4.33538e-08
+500  20  20  0.248641  0.75875  1.0825  6.05989e-08  6.06783e-08
+1000  20  20  0.587706  1.76265  2.69895  6.72021e-07  6.71909e-07
+2000  20  20  2.05954  4.64185  9.28715  4.63488e-08  6.80176e-08
+5000  20  10  8.90362  13.7197  20.0252  3.56775e-09  6.89179e-09
+10000  20  0  -  -  -  -  -
+Checks: {'agree': 109, 'both_infeasible': 1, 'bounds_ok': 26, 'unresolved': 4}
+restricted: {'optimal': 119, 'infeasible': 1, 'time_limit': 20}
+unrestricted: {'optimal': 110, 'infeasible': 1, 'time_limit': 29}
