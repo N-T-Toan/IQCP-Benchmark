@@ -28,9 +28,10 @@ ALGNAME = {"alg1": "Algorithm~\\ref{alg1}", "alg2": "Algorithm~\\ref{alg:A2}",
            "alg3": "Algorithm~\\ref{alg3}", "alg4": "Algorithm~\\ref{alg4}"}
 ALGSHORT = {"alg1": "Alg.~\\ref{alg1}", "alg2": "Alg.~\\ref{alg:A2}",
             "alg3": "Alg.~\\ref{alg3}", "alg4": "Alg.~\\ref{alg4}"}
-# Numbers of the algorithms in the compiled manuscript (Algorithm 1 is RLT), used in
-# the figure legend, where \ref cannot be used.  Adjust if the numbering changes.
-ALGNUM = {"alg1": 2, "alg2": 3, "alg3": 4, "alg4": 5}
+# Numbers of the algorithms in the compiled manuscript, used in the figure legend,
+# where \ref cannot be used.  They must match Algorithms 1-4 of the paper
+# (alg1 = Algorithm 1, ..., alg4 = Algorithm 4).  Adjust if the numbering changes.
+ALGNUM = {"alg1": 1, "alg2": 2, "alg3": 3, "alg4": 4}
 FAMTEX = {"rrt": "\\emph{rrt}", "cat": "\\emph{cat}", "rrt-hc": "\\emph{rrt-hc}",
           "cat-hc": "\\emph{cat-hc}", "catA2": "\\emph{catA2}"}
 SCALING_ROWS = [("alg1", "rrt"), ("alg1", "cat"), ("alg2", "rrt-hc"), ("alg2", "cat-hc"),
