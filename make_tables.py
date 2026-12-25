@@ -329,7 +329,7 @@ def solvers_table(macros):
                 ir = [inc_ratio(r) for r in tl if inc_ratio(r) is not None]
                 cells += [f"{len(sol)}/{len(R)}",
                           fmt_s(mean(r["time"] for r in sol)) if sol else "--",
-                          (f"{median(ratios):,.0f}".replace(",", "\\,")) if ratios else "--",
+                          (f"{median(ratios):.1f}" if median(ratios) < 10 else f"{median(ratios):.0f}") if ratios else "--",
                           ("$" + fmt_sci(max(dv)) + "$") if dv else "--",
                           f"{sum(1 for r in tl if r['obj'] is not None)}/{len(tl)}" if tl else "--",
                           fmt_ratio(median(ir)) if ir else "--"]
